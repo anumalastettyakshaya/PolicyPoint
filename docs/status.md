@@ -1,4 +1,4 @@
-# PolicyPlan Project Status Tracker (`docs/status.md`)
+﻿# PolicyPlan Project Status Tracker (`docs/status.md`)
 
 | Feature / Deliverable | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- |
@@ -8,6 +8,6 @@
 | Stage 3: Product Catalogue, Comparison & Sliders | Member B | Done | Debounced live rate-table queries; handles unavailable combos |
 | Stage 4: Advisor Listing & Slot Booking UI | Member B | Done | Wired to Member A advisor/slot endpoints + verified reviews |
 | Beginner / Experienced Modes + P1 Screens | Member B | Done | Life-Event Simulator, Claims Trust Test, Chatbot Drawer built |
-| Supabase Schema, Auth, RLS & Booking APIs | Member A | Not Started | Awaiting Member A (`feature/backend-database`) |
+| Supabase Schema, Auth, RLS & Booking APIs | Member A | Done | Schema, migrations, RLS, Storage, Auth, Profile save/no-save, and atomic Advisor Booking APIs built on `feature/backend-database` |
 | Official Dataset, HLV/Needs & Rate Engine | Member C | Not Started | Awaiting Member C (`feature/recommendation-engine`) |
 | Gemini RAG Chatbot, OCR & E2E Tests | Member D | Not Started | Awaiting Member D (`feature/ai-trust-tools`) |
