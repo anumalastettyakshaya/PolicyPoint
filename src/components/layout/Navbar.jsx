@@ -2,6 +2,13 @@ import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, UserCircle } from "lucide-react";
 
+const NAV_TABS = [
+  { label: "Plans", to: "/explore" },
+  { label: "Get a Plan", to: "/assess" },
+  { label: "Advisor Booking", to: "/advisors" },
+  { label: "Claim Stress Test", to: "/claims-check" },
+];
+
 export default function Navbar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -44,37 +51,42 @@ export default function Navbar() {
         {/* Landing page anchor links */}
         {isLanding && !isLoggedIn && (
           <nav className="hidden items-center gap-8 md:flex">
-            <a
-              href="#how-it-works"
-              className="text-sm font-bold text-abhaya-ink/75 transition hover:text-abhaya-maroon"
-            >
+            <a href="#how-it-works" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
               How it works
             </a>
-            <a
-              href="#features"
-              className="text-sm font-bold text-abhaya-ink/75 transition hover:text-abhaya-maroon"
-            >
+            <a href="#features" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
               Features
             </a>
-            <a
-              href="#why-us"
-              className="text-sm font-bold text-abhaya-ink/75 transition hover:text-abhaya-maroon"
-            >
+            <a href="#why-us" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
               Why AbhayaBhima
             </a>
           </nav>
         )}
 
-        {/* App links ONLY when logged in */}
+        {/* Logged-in: Strictly 4 Clean Tabs */}
         {isLoggedIn && (
-          <nav className="hidden items-center gap-5 text-sm font-bold text-abhaya-ink/80 md:flex">
-            <Link to="/explore" className="hover:text-abhaya-orange">Plans</Link>
-            <Link to="/assess" className="hover:text-abhaya-orange">Personalize</Link>
-            <Link to="/coverage" className="hover:text-abhaya-orange">Coverage</Link>
-            <Link to="/recommendations" className="hover:text-abhaya-orange">Suggestions</Link>
-            <Link to="/life-events" className="hover:text-abhaya-orange">Life Events</Link>
-            <Link to="/claims-check" className="hover:text-abhaya-orange">Claims Check</Link>
-            <Link to="/advisors" className="hover:text-abhaya-orange">Advisors</Link>
+          <nav className="hidden items-center gap-2 md:flex">
+            {NAV_TABS.map((tab) => {
+              const active =
+                pathname === tab.to ||
+                (tab.to === "/assess" &&
+                  ["/coverage", "/recommendations"].includes(pathname)) ||
+                (tab.to === "/assess" && pathname.startsWith("/plans/"));
+
+              return (
+                <Link
+                  key={tab.to}
+                  to={tab.to}
+                  className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                    active
+                      ? "bg-abhaya-maroon text-white shadow-sm"
+                      : "text-abhaya-ink/80 hover:bg-abhaya-cream hover:text-abhaya-maroon"
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
           </nav>
         )}
 
