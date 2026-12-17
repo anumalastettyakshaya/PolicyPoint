@@ -1,28 +1,43 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, User } from "lucide-react";
+import { authService } from "../services/authService.js";
 
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [mode, setMode] = useState(searchParams.get("mode") || "login");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const m = searchParams.get("mode");
-    if (m === "login" || m === "signup") setMode(m);
+    if (m === "login" || m === "signup") {
+      setMode(m);
+      setError("");
+    }
   }, [searchParams]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    sessionStorage.setItem(
-      "abhaya_user",
-      JSON.stringify({
-        name: form.name || form.email.split("@")[0],
-        email: form.email,
-      })
-    );
-    navigate("/explore");
+    setError("");
+    setLoading(true);
+    try {
+      const result =
+        mode === "signup"
+          ? await authService.signup(form)
+          : await authService.login(form);
+
+      if (result.user) {
+        sessionStorage.setItem("abhaya_user", JSON.stringify(result.user));
+      }
+      navigate("/explore");
+    } catch (err) {
+      setError(err.message || "Authentication failed. Please check your credentials.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -52,7 +67,10 @@ export default function AuthPage() {
         <div className="mb-6 grid grid-cols-2 rounded-full bg-abhaya-cream/60 p-1">
           <button
             type="button"
-            onClick={() => setMode("login")}
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
             className={`rounded-full py-2 text-sm font-bold transition ${
               mode === "login"
                 ? "bg-abhaya-maroon text-white shadow"
@@ -63,7 +81,10 @@ export default function AuthPage() {
           </button>
           <button
             type="button"
-            onClick={() => setMode("signup")}
+            onClick={() => {
+              setMode("signup");
+              setError("");
+            }}
             className={`rounded-full py-2 text-sm font-bold transition ${
               mode === "signup"
                 ? "bg-abhaya-maroon text-white shadow"
@@ -73,6 +94,12 @@ export default function AuthPage() {
             Sign Up
           </button>
         </div>
+
+        {error && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "signup" && (
@@ -130,9 +157,14 @@ export default function AuthPage() {
 
           <button
             type="submit"
-            className="mt-2 w-full rounded-full bg-abhaya-orange py-3 text-sm font-bold text-white shadow-lg transition hover:bg-abhaya-maroon"
+            disabled={loading}
+            className="mt-2 w-full rounded-full bg-abhaya-orange py-3 text-sm font-bold text-white shadow-lg transition hover:bg-abhaya-maroon disabled:opacity-60"
           >
-            {mode === "login" ? "Sign In" : "Create Account"}
+            {loading
+              ? "Please wait..."
+              : mode === "login"
+              ? "Sign In"
+              : "Create Account"}
           </button>
         </form>
 
