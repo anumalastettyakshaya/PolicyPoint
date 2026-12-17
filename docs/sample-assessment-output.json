@@ -1,0 +1,440 @@
+{
+  "valid": true,
+  "validation": {
+    "valid": true,
+    "errors": [],
+    "warnings": []
+  },
+  "profile_id": "CUS-06ISGGSQ",
+  "as_of_date": "2026-10-01",
+  "assumptions_used": "(omitted)",
+  "hlv": {
+    "method": "HLV",
+    "human_life_value": 20477115,
+    "inputs": {
+      "age": 32,
+      "annual_income": 1190000,
+      "income_growth_pct": 6.5,
+      "working_years": 28
+    },
+    "assumptions": {
+      "retirement_age": 60,
+      "discount_rate_pct": 7,
+      "self_consumption_share_pct": 30,
+      "life_expectancy_age": 85
+    },
+    "first_year_contribution": 833000,
+    "schedule": [
+      {
+        "year": 1,
+        "age": 33,
+        "contribution": 833000,
+        "present_value": 778505
+      },
+      {
+        "year": 2,
+        "age": 34,
+        "contribution": 887145,
+        "present_value": 774867
+      }
+    ],
+    "explanation": [
+      "Income grown at the customer's own expected growth rate.",
+      "Counted 28 year(s) of income (age 32 to 60).",
+      "Each year's contribution = income x growth x (1 - 30% personal spending), discounted at 7% a year.",
+      "Present value of all contributions = 2,04,77,115."
+    ]
+  },
+  "needs": {
+    "method": "NEEDS",
+    "gross_needs": 23948056,
+    "usable_assets": 1345000,
+    "assets": {
+      "liquid_savings": 733000,
+      "market_investments": 612000,
+      "retirement_savings_counted": 0,
+      "retirement_savings_excluded": 1327000
+    },
+    "net_needs": 22603056,
+    "components": [
+      {
+        "key": "liabilities",
+        "label": "Outstanding loans",
+        "amount": 2810000,
+        "detail": "home loan"
+      },
+      {
+        "key": "living_expenses",
+        "label": "Family living expenses",
+        "amount": 15523063,
+        "detail": "54 yrs (non-working spouse); 4,36,500/yr after removing 25% of the insured's own spending"
+      },
+      {
+        "key": "goals",
+        "label": "Future goals",
+        "amount": 5173993,
+        "detail": "3 of 4 goals counted"
+      },
+      {
+        "key": "emergency_fund",
+        "label": "Emergency fund",
+        "amount": 291000,
+        "detail": "6 months of household expenses"
+      },
+      {
+        "key": "final_expenses",
+        "label": "Final expenses",
+        "amount": 150000,
+        "detail": "Funeral, legal and administrative costs"
+      }
+    ],
+    "goals": [
+      {
+        "goal_id": "GOL-BXNOUW2Y",
+        "goal_type": "child_education",
+        "beneficiary": "child_1",
+        "priority": "high",
+        "target_year": 2038,
+        "today_amount": 1300000,
+        "future_cost": 3273621,
+        "present_value": 1453527,
+        "counted": true,
+        "reason_excluded": null
+      },
+      {
+        "goal_id": "GOL-J9GMS2M1",
+        "goal_type": "child_education",
+        "beneficiary": "child_2",
+        "priority": "high",
+        "target_year": 2040,
+        "today_amount": 1400000,
+        "future_cost": 4112071,
+        "present_value": 1594732,
+        "counted": true,
+        "reason_excluded": null
+      }
+    ],
+    "support_years": 54,
+    "support_driver": "non-working spouse",
+    "assumptions": {
+      "general_inflation_pct": 5.5,
+      "education_inflation_pct": 8,
+      "discount_rate_pct": 7,
+      "expense_reduction_pct": 25,
+      "emergency_fund_months": 6,
+      "count_retirement_savings": false,
+      "include_retirement_goals": false
+    },
+    "explanation": [
+      "Needs = loans + family expenses + goals + emergency fund + final expenses, less liquid savings and market investments.",
+      "Retirement savings (EPF/PPF/NPS) are not counted as available to the family.",
+      "Existing life insurance is deducted later, in the protection-gap step, so it is never counted twice."
+    ]
+  },
+  "protection_gap": {
+    "required_cover": 23000000,
+    "required_cover_unrounded": 22603056,
+    "required_basis": "needs",
+    "existing_individual_cover": 0,
+    "existing_employer_group_cover": 0,
+    "employer_cover_counted": 0,
+    "existing_cover_total": 0,
+    "protection_gap": 23000000,
+    "additional_cover_required": 23000000,
+    "over_insured_by": 0,
+    "status": "gap",
+    "hlv_cross_check": {
+      "hlv": 20477115,
+      "needs": 22603056,
+      "needs_exceeds_hlv": true
+    },
+    "explanation": [
+      "Required cover (Needs approach (HLV shown as a cross-check)) = 2,30,00,000.",
+      "Note: the family-needs figure is above the economic value of your income (HLV); insurers may limit the cover they will issue.",
+      "Existing life cover counted = 0 (employer group cover included; it may end if you leave the job).",
+      "Additional cover required = 2,30,00,000.",
+      "Health, vehicle and home insurance are not life cover and are ignored."
+    ]
+  },
+  "products": {
+    "target_cover": 23000000,
+    "monthly_budget": 600,
+    "mode": "monthly",
+    "shortlist": [
+      {
+        "product_id": "PRD-X4CBUF",
+        "product_name": "Saffron Kesaro Term",
+        "product_type": "Term Life",
+        "variant": "level_term",
+        "role": "protection",
+        "score": 73,
+        "score_breakdown": {
+          "protection_fit": 13,
+          "budget_fit": 25,
+          "purpose_fit": 25,
+          "tenure_fit": 10
+        },
+        "sum_assured": 7400000,
+        "policy_term_years": 15,
+        "payment_option": "regular",
+        "mode": "monthly",
+        "monthly_premium": 595,
+        "within_budget": true,
+        "budget_available_monthly": 600,
+        "target_cover": 23000000,
+        "coverage_of_target_pct": 32,
+        "quote": {
+          "available": true,
+          "product_id": "PRD-X4CBUF",
+          "product_name": "Saffron Kesaro Term",
+          "product_type": "Term Life",
+          "variant": "level_term",
+          "inputs": {
+            "age": 32,
+            "gender": "male",
+            "smoker_status": "non_smoker",
+            "sum_assured": 7400000,
+            "policy_term_years": 15,
+            "payment_option": "regular",
+            "mode": "monthly"
+          },
+          "sum_assured": 7400000,
+          "policy_term_years": 15,
+          "payment_option": "regular",
+          "mode": "monthly",
+          "premium_paying_term_years": 15,
+          "rate_per_1000_sa": 0.875,
+          "rate_source": {
+            "file": "premium_rates.csv",
+            "key": "PRD-X4CBUF|regular|32|15|male|non_smoker"
+          },
+          "sa_band_factor": 1.05,
+          "modal_factor": 0.0875,
+          "base_annual_premium": 6798.75,
+          "base_instalment": 595,
+          "riders": [],
+          "rejected_riders": [],
+          "total_instalment": 595,
+          "instalments_per_year": 12,
+          "annual_outflow": 7140,
+          "monthly_equivalent": 595,
+          "single_premium": null,
+          "total_premiums_over_term": 107100,
+          "notes": [
+            "Taxes are not modelled. Premiums are fictional and for the hackathon only."
+          ]
+        },
+        "reasons": [
+          "Pure protection: the most cover for each rupee of premium.",
+          "Offers ₹74,00,000 of cover, 32% of your ₹2,30,00,000 protection gap.",
+          "Costs about ₹595 a month (monthly) from the official rate table.",
+          "Term matches your preferred 15 years."
+        ],
+        "warnings": [
+          "Within your ₹600/month budget this covers 32% of the gap; raise the budget or term to close it.",
+          "Your declared health conditions may lead to extra underwriting or loading in real life; the supplied rate tables assume standard health."
+        ],
+        "payment_options": [
+          {
+            "payment_option": "regular",
+            "policy_term_years": 15,
+            "sum_assured": 7400000,
+            "monthly_premium": 595
+          },
+          {
+            "payment_option": "limited_10",
+            "policy_term_years": 15,
+            "sum_assured": 5700000,
+            "monthly_premium": 599
+          }
+        ],
+        "cover_rule": "Total individual cover (existing + new) is capped at 25x annual income for age 32.",
+        "rank": 1
+      },
+      {
+        "product_id": "PRD-KPBXLP",
+        "product_name": "Saffron Kesaro Rising Cover",
+        "product_type": "Term Life",
+        "variant": "increasing_cover_term",
+        "role": "protection",
+        "score": 66,
+        "score_breakdown": {
+          "protection_fit": 11,
+          "budget_fit": 25,
+          "purpose_fit": 20,
+          "tenure_fit": 10
+        },
+        "sum_assured": 6200000,
+        "policy_term_years": 15,
+        "payment_option": "regular",
+        "mode": "monthly",
+        "monthly_premium": 594,
+        "within_budget": true,
+        "budget_available_monthly": 600,
+        "target_cover": 23000000,
+        "coverage_of_target_pct": 27,
+        "quote": {
+          "available": true,
+          "product_id": "PRD-KPBXLP",
+          "product_name": "Saffron Kesaro Rising Cover",
+          "product_type": "Term Life",
+          "variant": "increasing_cover_term",
+          "inputs": {
+            "age": 32,
+            "gender": "male",
+            "smoker_status": "non_smoker",
+            "sum_assured": 6200000,
+            "policy_term_years": 15,
+            "payment_option": "regular",
+            "mode": "monthly"
+          },
+          "sum_assured": 6200000,
+          "policy_term_years": 15,
+          "payment_option": "regular",
+          "mode": "monthly",
+          "premium_paying_term_years": 15,
+          "rate_per_1000_sa": 1.042,
+          "rate_source": {
+            "file": "premium_rates.csv",
+            "key": "PRD-KPBXLP|regular|32|15|male|non_smoker"
+          },
+          "sa_band_factor": 1.05,
+          "modal_factor": 0.0875,
+          "base_annual_premium": 6783.42,
+          "base_instalment": 594,
+          "riders": [],
+          "rejected_riders": [],
+          "total_instalment": 594,
+          "instalments_per_year": 12,
+          "annual_outflow": 7128,
+          "monthly_equivalent": 594,
+          "single_premium": null,
+          "total_premiums_over_term": 106920,
+          "notes": [
+            "Taxes are not modelled. Premiums are fictional and for the hackathon only."
+          ]
+        },
+        "reasons": [
+          "Cover rises over time, helping offset inflation.",
+          "Offers ₹62,00,000 of cover, 27% of your ₹2,30,00,000 protection gap.",
+          "Costs about ₹594 a month (monthly) from the official rate table.",
+          "Term matches your preferred 15 years."
+        ],
+        "warnings": [
+          "Within your ₹600/month budget this covers 27% of the gap; raise the budget or term to close it.",
+          "Your declared health conditions may lead to extra underwriting or loading in real life; the supplied rate tables assume standard health."
+        ],
+        "payment_options": [
+          {
+            "payment_option": "regular",
+            "policy_term_years": 15,
+            "sum_assured": 6200000,
+            "monthly_premium": 594
+          }
+        ],
+        "cover_rule": "Total individual cover (existing + new) is capped at 25x annual income for age 32.",
+        "rank": 2
+      }
+    ],
+    "ineligible": [
+      {
+        "product_id": "PRD-BWKM04",
+        "product_name": "Saffron Amarvel Guaranteed",
+        "reasons": [
+          "Minimum cover ₹10,00,000 costs about ₹1,255/month, above the ₹5 available.",
+          "Minimum cover ₹10,00,000 costs about ₹936/month, above the ₹5 available."
+        ]
+      },
+      {
+        "product_id": "PRD-4V0ZZ7",
+        "product_name": "Saffron Amarvel Par",
+        "reasons": [
+          "Minimum cover ₹5,00,000 costs about ₹1,227/month, above the ₹5 available.",
+          "Minimum cover ₹5,00,000 costs about ₹883/month, above the ₹5 available.",
+          "Minimum cover ₹5,00,000 costs about ₹714/month, above the ₹5 available."
+        ]
+      }
+    ],
+    "recommended_basket": "(omitted)",
+    "message": null
+  },
+  "chart": {
+    "cover_comparison": [
+      {
+        "key": "hlv",
+        "label": "Human Life Value",
+        "value": 20477115
+      },
+      {
+        "key": "needs",
+        "label": "Needs Approach",
+        "value": 22603056
+      },
+      {
+        "key": "required",
+        "label": "Required cover",
+        "value": 23000000
+      },
+      {
+        "key": "existing",
+        "label": "Existing life cover",
+        "value": 0
+      },
+      {
+        "key": "gap",
+        "label": "Additional cover required",
+        "value": 23000000
+      }
+    ],
+    "needs_breakdown": [
+      {
+        "key": "liabilities",
+        "label": "Outstanding loans",
+        "value": 2810000,
+        "kind": "need"
+      },
+      {
+        "key": "living_expenses",
+        "label": "Family living expenses",
+        "value": 15523063,
+        "kind": "need"
+      },
+      {
+        "key": "goals",
+        "label": "Future goals",
+        "value": 5173993,
+        "kind": "need"
+      },
+      {
+        "key": "emergency_fund",
+        "label": "Emergency fund",
+        "value": 291000,
+        "kind": "need"
+      },
+      {
+        "key": "final_expenses",
+        "label": "Final expenses",
+        "value": 150000,
+        "kind": "need"
+      },
+      {
+        "key": "assets",
+        "label": "Less: usable savings & investments",
+        "value": -1345000,
+        "kind": "offset"
+      }
+    ],
+    "hlv_schedule": [
+      {
+        "age": 33,
+        "contribution": 833000,
+        "present_value": 778505
+      },
+      {
+        "age": 34,
+        "contribution": 887145,
+        "present_value": 774867
+      }
+    ]
+  }
+}
