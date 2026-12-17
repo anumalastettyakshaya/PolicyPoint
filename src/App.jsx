@@ -19,7 +19,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar onToggleChat={() => setChatOpen((prev) => !prev)} />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+      <main className="w-full">
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
