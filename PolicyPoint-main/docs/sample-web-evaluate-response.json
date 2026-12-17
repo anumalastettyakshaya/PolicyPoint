@@ -1,0 +1,378 @@
+{
+  "request": {
+    "age": 32,
+    "gender": "Male",
+    "smoker": false,
+    "annualIncome": 1200000,
+    "monthlyExpenses": 40000,
+    "dependantsCount": 2,
+    "existingLifeCover": 2000000,
+    "outstandingLoans": 2500000,
+    "usableSavings": 500000,
+    "desiredTenure": 25,
+    "affordableMonthlyPremium": 3000,
+    "paymentFrequency": "Monthly",
+    "goals": [
+      {
+        "goalName": "Child college fund",
+        "targetAmount": 2500000,
+        "targetYears": 12
+      }
+    ],
+    "saveConsent": false
+  },
+  "response": {
+    "valid": true,
+    "calculation": {
+      "hlvCover": 19420045,
+      "needsCover": 13021784,
+      "recommendedRequiredCover": 13500000,
+      "existingLifeCover": 2000000,
+      "protectionGap": 11500000,
+      "overInsuredBy": 0,
+      "status": "gap",
+      "grossNeeds": 13521784,
+      "usableAssets": 500000,
+      "needsBreakdown": [
+        {
+          "key": "liabilities",
+          "label": "Outstanding loans",
+          "amount": 2500000,
+          "type": "need",
+          "detail": "other loan"
+        },
+        {
+          "key": "living_expenses",
+          "label": "Family living expenses",
+          "amount": 7836540,
+          "type": "need",
+          "detail": "28 yrs (insured working years); 3,60,000/yr after removing 25% of the insured's own spending"
+        },
+        {
+          "key": "goals",
+          "label": "Future goals",
+          "amount": 2795244,
+          "type": "need",
+          "detail": "1 of 1 goals counted"
+        },
+        {
+          "key": "emergency_fund",
+          "label": "Emergency fund",
+          "amount": 240000,
+          "type": "need",
+          "detail": "6 months of household expenses"
+        },
+        {
+          "key": "final_expenses",
+          "label": "Final expenses",
+          "amount": 150000,
+          "type": "need",
+          "detail": "Funeral, legal and administrative costs"
+        },
+        {
+          "key": "assets",
+          "label": "Less: usable savings & investments",
+          "amount": 500000,
+          "type": "deduction",
+          "detail": "Retirement savings are not counted unless switched on"
+        }
+      ],
+      "assumptions": [
+        {
+          "key": "Retirement age (income stops)",
+          "value": "60 years"
+        },
+        {
+          "key": "Discount rate (post-tax return on payout)",
+          "value": "7%"
+        },
+        {
+          "key": "Income growth used",
+          "value": "6%"
+        },
+        {
+          "key": "Insured's own spending removed from income (HLV)",
+          "value": "30%"
+        },
+        {
+          "key": "General inflation",
+          "value": "5.5%"
+        },
+        {
+          "key": "Education inflation",
+          "value": "8%"
+        },
+        {
+          "key": "Household expenses that stop after death",
+          "value": "25%"
+        },
+        {
+          "key": "Emergency fund",
+          "value": "6 months of expenses"
+        },
+        {
+          "key": "Final expenses",
+          "value": "₹1,50,000"
+        },
+        {
+          "key": "Dependants supported for",
+          "value": "28 years (insured working years)"
+        },
+        {
+          "key": "Life expectancy used for dependants",
+          "value": "85 years"
+        },
+        {
+          "key": "Required cover",
+          "value": "Needs approach (HLV is a cross-check), rounded up to the next ₹5,00,000"
+        },
+        {
+          "key": "Employer group cover counted as existing",
+          "value": "Yes"
+        },
+        {
+          "key": "Retirement savings (EPF/PPF/NPS) counted as available",
+          "value": "No"
+        },
+        {
+          "key": "Retirement goals counted in Needs",
+          "value": "No (they fund your own retirement)"
+        }
+      ],
+      "explanations": {
+        "hlv": [
+          "Income grown at the default income-growth assumption.",
+          "Counted 28 year(s) of income (age 32 to 60).",
+          "Each year's contribution = income x growth x (1 - 30% personal spending), discounted at 7% a year.",
+          "Present value of all contributions = 1,94,20,045."
+        ],
+        "needs": [
+          "Needs = loans + family expenses + goals + emergency fund + final expenses, less liquid savings and market investments.",
+          "Retirement savings (EPF/PPF/NPS) are not counted as available to the family.",
+          "Existing life insurance is deducted later, in the protection-gap step, so it is never counted twice."
+        ],
+        "protectionGap": [
+          "Required cover (Needs approach (HLV shown as a cross-check)) = 1,35,00,000.",
+          "Existing life cover counted = 20,00,000 (employer group cover included; it may end if you leave the job).",
+          "Additional cover required = 1,15,00,000.",
+          "Health, vehicle and home insurance are not life cover and are ignored."
+        ]
+      },
+      "goals": [
+        {
+          "goal_id": "WEB-1",
+          "goal_type": "child_education",
+          "beneficiary": "child_1",
+          "priority": "medium",
+          "target_year": 2038,
+          "today_amount": 2500000,
+          "future_cost": 6295425,
+          "present_value": 2795244,
+          "counted": true,
+          "reason_excluded": null
+        }
+      ],
+      "supportYears": 28,
+      "requiredBasis": "needs",
+      "hlvCrossCheck": {
+        "hlv": 19420045,
+        "needs": 13021784,
+        "needs_exceeds_hlv": false
+      },
+      "existingCoverBreakdown": {
+        "individual": 2000000,
+        "employerGroup": 0
+      }
+    },
+    "recommendations": [
+      {
+        "productId": "PRD-X4CBUF",
+        "productName": "Saffron Kesaro Term",
+        "productType": "Term",
+        "productCategory": "Term Life",
+        "variant": "level_term",
+        "role": "protection",
+        "rank": 1,
+        "score": 100,
+        "scoreBreakdown": {
+          "protection_fit": 40,
+          "budget_fit": 25,
+          "purpose_fit": 25,
+          "tenure_fit": 10
+        },
+        "matchReason": "Pure protection: the most cover for each rupee of premium. Offers ₹1,15,00,000 of cover, 100% of your ₹1,15,00,000 protection gap. Costs about ₹1,059 a month (monthly) from the official rate table. Term matches your preferred 25 years.",
+        "tradeOffs": null,
+        "exclusions": "Suicide within 12 months of start/revival: at least 80% of premiums paid (or the surrender value, if higher) is paid instead of the death benefit, provided the policy is in force. Death due to participation in criminal acts. Non-disclosure of material facts may lead to claim rejection within the first 3 policy years.",
+        "reasons": [
+          "Pure protection: the most cover for each rupee of premium.",
+          "Offers ₹1,15,00,000 of cover, 100% of your ₹1,15,00,000 protection gap.",
+          "Costs about ₹1,059 a month (monthly) from the official rate table.",
+          "Term matches your preferred 25 years."
+        ],
+        "warnings": [],
+        "recommendedSumAssured": 11500000,
+        "recommendedTenure": 25,
+        "paymentOption": "regular",
+        "paymentFrequency": "Monthly",
+        "monthlyPremium": 1059,
+        "withinBudget": true,
+        "coveragePctOfTarget": 100,
+        "targetCover": 11500000,
+        "minSumAssured": 2500000,
+        "maxSumAssured": 28000000,
+        "sumAssuredStep": 100000,
+        "minTenure": 10,
+        "maxTenure": 40,
+        "availableRiders": [
+          {
+            "riderId": "RDR-LUR23D",
+            "riderName": "Saffron Life Accidental Death Benefit Rider",
+            "category": "other",
+            "description": "Pays the rider sum assured in addition to the base death benefit if death is caused by an accident within 180 days of the accident."
+          },
+          {
+            "riderId": "RDR-I0Q2E6",
+            "riderName": "Saffron Life Accidental Total & Permanent Disability Rider",
+            "category": "other",
+            "description": "Pays the rider sum assured if an accident causes total and permanent disability (simplified definition)."
+          },
+          {
+            "riderId": "RDR-GRH8AS",
+            "riderName": "Saffron Life Critical Illness Rider",
+            "category": "health",
+            "description": "Pays the rider sum assured on first diagnosis of one of 20 listed critical illnesses (e.g. cancer of specified severity, first heart attack, stroke, kidney failure). Simplified list; survival period of 30 days after diagnosis."
+          },
+          {
+            "riderId": "RDR-XBHTE9",
+            "riderName": "Saffron Life Waiver of Premium Rider",
+            "category": "other",
+            "description": "If the life assured is diagnosed with a listed critical illness or suffers total and permanent disability, all future base premiums are waived and the policy continues."
+          },
+          {
+            "riderId": "RDR-ZG7SVA",
+            "riderName": "Saffron Life Terminal Illness Benefit (built in)",
+            "category": "built_in",
+            "description": "If a doctor certifies a terminal illness with life expectancy under 6 months, the death benefit is paid early (up to Rs 2 crore) and the policy ends."
+          }
+        ],
+        "payments": [
+          {
+            "payment_option": "regular",
+            "policy_term_years": 25,
+            "sum_assured": 11500000,
+            "monthly_premium": 1059
+          },
+          {
+            "payment_option": "limited_10",
+            "policy_term_years": 25,
+            "sum_assured": 11500000,
+            "monthly_premium": 1791
+          }
+        ],
+        "coverRule": "Total individual cover (existing + new) is capped at 25x annual income for age 32."
+      },
+      {
+        "productId": "PRD-KPBXLP",
+        "productName": "Saffron Kesaro Rising Cover",
+        "productType": "Term",
+        "productCategory": "Term Life",
+        "variant": "increasing_cover_term",
+        "role": "protection",
+        "rank": 2,
+        "score": 95,
+        "scoreBreakdown": {
+          "protection_fit": 40,
+          "budget_fit": 25,
+          "purpose_fit": 20,
+          "tenure_fit": 10
+        },
+        "matchReason": "Cover rises over time, helping offset inflation. Offers ₹1,15,00,000 of cover, 100% of your ₹1,15,00,000 protection gap. Costs about ₹1,454 a month (monthly) from the official rate table. Term matches your preferred 25 years.",
+        "tradeOffs": null,
+        "exclusions": "As for Saffron Kesaro Term.",
+        "reasons": [
+          "Cover rises over time, helping offset inflation.",
+          "Offers ₹1,15,00,000 of cover, 100% of your ₹1,15,00,000 protection gap.",
+          "Costs about ₹1,454 a month (monthly) from the official rate table.",
+          "Term matches your preferred 25 years."
+        ],
+        "warnings": [],
+        "recommendedSumAssured": 11500000,
+        "recommendedTenure": 25,
+        "paymentOption": "regular",
+        "paymentFrequency": "Monthly",
+        "monthlyPremium": 1454,
+        "withinBudget": true,
+        "coveragePctOfTarget": 100,
+        "targetCover": 11500000,
+        "minSumAssured": 2500000,
+        "maxSumAssured": 28000000,
+        "sumAssuredStep": 100000,
+        "minTenure": 10,
+        "maxTenure": 40,
+        "availableRiders": [
+          {
+            "riderId": "RDR-LUR23D",
+            "riderName": "Saffron Life Accidental Death Benefit Rider",
+            "category": "other",
+            "description": "Pays the rider sum assured in addition to the base death benefit if death is caused by an accident within 180 days of the accident."
+          },
+          {
+            "riderId": "RDR-I0Q2E6",
+            "riderName": "Saffron Life Accidental Total & Permanent Disability Rider",
+            "category": "other",
+            "description": "Pays the rider sum assured if an accident causes total and permanent disability (simplified definition)."
+          },
+          {
+            "riderId": "RDR-XBHTE9",
+            "riderName": "Saffron Life Waiver of Premium Rider",
+            "category": "other",
+            "description": "If the life assured is diagnosed with a listed critical illness or suffers total and permanent disability, all future base premiums are waived and the policy continues."
+          },
+          {
+            "riderId": "RDR-ZG7SVA",
+            "riderName": "Saffron Life Terminal Illness Benefit (built in)",
+            "category": "built_in",
+            "description": "If a doctor certifies a terminal illness with life expectancy under 6 months, the death benefit is paid early (up to Rs 2 crore) and the policy ends."
+          }
+        ],
+        "payments": [
+          {
+            "payment_option": "regular",
+            "policy_term_years": 25,
+            "sum_assured": 11500000,
+            "monthly_premium": 1454
+          }
+        ],
+        "coverRule": "Total individual cover (existing + new) is capped at 25x annual income for age 32."
+      }
+    ],
+    "basket": {
+      "protection": "PRD-X4CBUF",
+      "goalOrSavings": "PRD-HJG1P7",
+      "budgetUsedMonthly": 2921
+    },
+    "notRecommended": [
+      {
+        "productId": "PRD-7HLWPZ",
+        "productName": "Saffron Nanhika Child Plan",
+        "reasons": [
+          "Needs a child aged 0-15."
+        ]
+      },
+      {
+        "productId": "PRD-2WDWU3",
+        "productName": "Saffron Varnex Single Premium",
+        "reasons": [
+          "Needs at least ₹1,00,000 a year (₹8,334/month); ₹1,941/month is available."
+        ]
+      }
+    ],
+    "message": null,
+    "validation": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    },
+    "chart": "(omitted)"
+  }
+}
