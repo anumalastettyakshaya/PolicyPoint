@@ -1,109 +1,126 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { engineAdapter } from '../services/engineServiceAdapter';
-import { useJourney } from '../context/JourneyContext';
-import EmptyContractNotice from '../components/layout/EmptyContractNotice';
+import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Search, ShieldCheck, ArrowRight, Sparkles } from "lucide-react";
+
+const CATEGORIES = ["All", "Term", "Whole Life", "Endowment", "ULIP"];
 
 export default function ExploreCataloguePage() {
-  const { setSelectedProduct } = useJourney();
   const [products, setProducts] = useState([]);
-  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   useEffect(() => {
-    engineAdapter
-      .fetchOfficialCatalogue()
-      .then((res) => setProducts(Array.isArray(res) ? res : res.products || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    let mounted = true;
+    async function load() {
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/products`);
+        if (res.ok) {
+          const data = await res.json();
+          if (mounted) setProducts(Array.isArray(data) ? data : data.products || []);
+        }
+      } catch {
+        // Offline / fallback state handled gracefully
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+    load();
+    return () => { mounted = false; };
   }, []);
 
-  const categories = ['All', 'Term', 'Whole Life', 'Endowment', 'ULIP'];
-  const filtered =
-    categoryFilter === 'All'
-      ? products
-      : products.filter((p) => (p.productType || '').toLowerCase() === categoryFilter.toLowerCase());
+  const filtered = products.filter((p) => {
+    const matchCat = category === "All" || (p.category || "").toLowerCase() === category.toLowerCase();
+    const matchQuery = !query || (p.name || "").toLowerCase().includes(query.toLowerCase());
+    return matchCat && matchQuery;
+  });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Official Insurance Product Catalogue</h1>
-          <p className="text-sm text-slate-600">
-            Browse all 14 official BFSI-02 plans before personalizing your protection profile.
-          </p>
-        </div>
-        <Link
-          to="/assess"
-          className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-brand-700"
-        >
-          Personalize for Me
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-
-      {/* Category Filter */}
-      <div className="flex flex-wrap gap-2">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategoryFilter(cat)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-              categoryFilter === cat
-                ? 'bg-slate-900 text-white'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
+    <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        {/* Banner */}
+        <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md sm:flex-row sm:items-center">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
+              <ShieldCheck className="h-3.5 w-3.5" /> Official Product Catalogue
+            </span>
+            <h1 className="mt-3 text-3xl font-extrabold">Explore Life Insurance Plans</h1>
+            <p className="mt-1 text-sm text-abhaya-cream/90">
+              Browse standardized policies or fill a quick assessment for tailored suggestions.
+            </p>
+          </div>
+          <Link
+            to="/assess"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-abhaya-orange px-6 py-3 text-sm font-bold text-white shadow transition hover:bg-white hover:text-abhaya-maroon"
           >
-            {cat}
-          </button>
-        ))}
-      </div>
+            <Sparkles className="h-4 w-4" /> Personalize for Me
+          </Link>
+        </div>
 
-      {loading ? (
-        <p className="text-sm text-slate-500">Loading official 14-product catalogue...</p>
-      ) : error || products.length === 0 ? (
-        <EmptyContractNotice
-          title="Official 14-Product Catalogue Not Yet Connected"
-          owner="Member C (feature/recommendation-engine) & Member A (feature/backend-database)"
-          expectedEndpoint="GET /api/products"
-          details={
-            error ||
-            'No synthetic test products are hardcoded in the frontend. Once Member C/A exposes the 14 official products from products.json / products.csv, they will render here automatically.'
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((plan) => (
-            <div key={plan.productId} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="rounded bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">
-                    {plan.productType}
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-400">{plan.productId}</span>
+        {/* Search & Filters */}
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-abhaya-orange" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search plans by name..."
+              className="w-full rounded-full border border-abhaya-peach bg-white py-2.5 pl-10 pr-4 text-sm text-abhaya-ink shadow-sm"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setCategory(cat)}
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                  category === cat
+                    ? "bg-abhaya-orange text-white shadow"
+                    : "border border-abhaya-peach bg-white text-abhaya-maroon hover:bg-abhaya-cream/60"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Grid */}
+        {loading ? (
+          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/60">
+            Loading AbhayaBhima catalogue...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center">
+            <p className="text-base font-bold text-abhaya-maroon">No live products connected yet</p>
+            <p className="mt-1 text-sm text-abhaya-ink/70">
+              Connect your backend API or start your personalized assessment to continue.
+            </p>
+            <Link to="/assess" className="abhaya-btn-primary mt-5 inline-flex items-center gap-2">
+              Start Assessment <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((p) => (
+              <div key={p.productId || p.id} className="abhaya-card flex flex-col justify-between p-6">
+                <div>
+                  <span className="abhaya-badge mb-3">{p.category || "Life Insurance"}</span>
+                  <h2 className="text-lg font-extrabold text-abhaya-maroon">{p.name}</h2>
+                  <p className="mt-2 text-sm text-abhaya-ink/75">{p.summary || p.description}</p>
                 </div>
-                <h2 className="mt-2 text-base font-bold text-slate-900">{plan.productName}</h2>
-                <p className="mt-1 text-xs text-slate-600">{plan.summary || plan.description}</p>
-              </div>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <span className="text-xs text-slate-500">
-                  Entry Age: {plan.minEntryAge}–{plan.maxEntryAge} yrs
-                </span>
                 <Link
-                  to={`/plans/${plan.productId}`}
-                  onClick={() => setSelectedProduct(plan)}
-                  className="text-xs font-semibold text-brand-700 hover:underline"
+                  to={`/plans/${p.productId || p.id}`}
+                  className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-orange hover:text-abhaya-maroon"
                 >
-                  View Plan Details →
+                  View Details <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

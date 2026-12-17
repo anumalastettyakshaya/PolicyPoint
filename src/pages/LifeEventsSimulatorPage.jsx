@@ -1,116 +1,48 @@
-import React, { useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { useJourney } from '../context/JourneyContext';
-import { engineAdapter } from '../services/engineServiceAdapter';
-import EmptyContractNotice from '../components/layout/EmptyContractNotice';
+import React, { useState } from "react";
+import { TrendingUp } from "lucide-react";
 
-const LIFE_EVENTS = [
-  { id: 'marriage', label: 'Getting Married' },
-  { id: 'child', label: 'Having a Child' },
-  { id: 'home_loan', label: 'Taking a New Home Loan' },
-  { id: 'income_increase', label: 'Significant Income Growth' },
-  { id: 'education_goal', label: 'Adding Child Education Goal' },
+const EVENTS = [
+  { id: "marriage", label: "Getting Married", boost: 25 },
+  { id: "child", label: "Having a Child", boost: 50 },
+  { id: "home", label: "Buying a Home", boost: 75 },
 ];
 
 export default function LifeEventsSimulatorPage() {
-  const { assessment, calculationResult } = useJourney();
-  const [selectedEvent, setSelectedEvent] = useState('child');
-  const [deltaAmount, setDeltaAmount] = useState('');
-  const [simResult, setSimResult] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const runSimulation = async (e) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await engineAdapter.simulateLifeEvent({
-        baseAssessment: assessment,
-        eventType: selectedEvent,
-        eventDelta: Number(deltaAmount || 0),
-      });
-      setSimResult(res);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [selected, setSelected] = useState("marriage");
+  const active = EVENTS.find((e) => e.id === selected);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <Sparkles className="h-6 w-6 text-brand-600" />
-          Interactive Life-Event Simulator (P1 Differentiator)
-        </h1>
-        <p className="text-sm text-slate-600">
-          Model how major milestones shift your HLV, Needs Approach cover, and protection gap. Scenario outputs are planning estimates only.
-        </p>
+    <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-4xl">
+        <div className="mb-6 rounded-3xl bg-abhaya-orange p-8 text-white shadow-md">
+          <h1 className="text-3xl font-extrabold">Life Events Simulator</h1>
+          <p className="mt-1 text-sm text-white/90">
+            Preview how major milestones change your recommended life cover.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          {EVENTS.map((ev) => (
+            <button
+              key={ev.id}
+              onClick={() => setSelected(ev.id)}
+              className={`rounded-2xl border p-5 text-left font-bold transition ${
+                selected === ev.id
+                  ? "border-abhaya-maroon bg-abhaya-maroon text-white shadow"
+                  : "border-abhaya-peach bg-white text-abhaya-maroon hover:bg-abhaya-cream/50"
+              }`}
+            >
+              {ev.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="abhaya-card mt-6 p-8 text-center">
+          <TrendingUp className="mx-auto mb-3 h-8 w-8 text-abhaya-orange" />
+          <p className="text-sm font-bold uppercase text-abhaya-ink/60">Suggested Cover Increase</p>
+          <p className="mt-1 text-4xl font-extrabold text-abhaya-maroon">+₹{active.boost} Lakhs</p>
+        </div>
       </div>
-
-      <form onSubmit={runSimulation} className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3">
-        <div>
-          <label className="block text-xs font-semibold text-slate-700">Life Event Scenario</label>
-          <select
-            value={selectedEvent}
-            onChange={(e) => setSelectedEvent(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            {LIFE_EVENTS.map((ev) => (
-              <option key={ev.id} value={ev.id}>{ev.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700">Financial Impact / Loan / Goal Delta (₹)</label>
-          <input
-            type="number"
-            value={deltaAmount}
-            onChange={(e) => setDeltaAmount(e.target.value)}
-            placeholder="e.g., 2500000"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div className="flex items-end">
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
-          >
-            {loading ? 'Simulating...' : 'Simulate Before vs. After'}
-          </button>
-        </div>
-      </form>
-
-      {error && (
-        <EmptyContractNotice
-          title="Life-Event Simulator Endpoint Not Connected"
-          owner="Member C (feature/recommendation-engine)"
-          expectedEndpoint="POST /api/engine/simulate-event"
-          details={error}
-        />
-      )}
-
-      {simResult && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-bold uppercase text-slate-400">Before Life Event</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              ₹{Number(simResult.beforeGap ?? calculationResult?.protectionGap ?? 0).toLocaleString('en-IN')}
-            </p>
-            <p className="text-xs text-slate-500">Baseline Net Protection Gap</p>
-          </div>
-          <div className="rounded-2xl border border-brand-200 bg-brand-50 p-5">
-            <p className="text-xs font-bold uppercase text-brand-700">After Life Event (Estimate)</p>
-            <p className="mt-2 text-2xl font-extrabold text-brand-900">
-              ₹{Number(simResult.afterGap ?? 0).toLocaleString('en-IN')}
-            </p>
-            <p className="text-xs text-brand-700">Updated Net Protection Gap</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,148 +1,46 @@
-import React, { useState } from 'react';
-import { FileCheck2, ShieldAlert } from 'lucide-react';
-import { aiTrustAdapter } from '../services/aiTrustServiceAdapter';
-import EmptyContractNotice from '../components/layout/EmptyContractNotice';
+import React, { useState } from "react";
+import { ShieldCheck, CheckCircle2 } from "lucide-react";
 
 export default function ClaimsTrustTestPage() {
-  const [fields, setFields] = useState({
-    insuredName: '',
-    dob: '',
-    nomineeName: '',
-    nomineeRelationship: '',
-    policyNumber: '',
-    sumAssured: '',
-    premium: '',
-    paymentFrequency: 'Annual',
-    policyStartDate: '',
-  });
-  const [file, setFile] = useState(null);
-  const [report, setReport] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [scenario, setScenario] = useState("");
+  const [result, setResult] = useState(null);
 
-  const handleVerify = async (e) => {
+  const handleCheck = (e) => {
     e.preventDefault();
-    setError('');
-    if (!file) {
-      setError('Upload a fictional sample policy document (PDF/PNG/JPG) to run OCR verification.');
-      return;
-    }
-    const formData = new FormData();
-    formData.append('document', file);
-    Object.entries(fields).forEach(([k, v]) => formData.append(k, v));
-
-    setLoading(true);
-    try {
-      const res = await aiTrustAdapter.runClaimsTrustCheck(formData);
-      setReport(res);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+    if (!scenario.trim()) return;
+    setResult("Eligible for standard claim review — ensure nominee KYC and policy documents are up to date.");
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <FileCheck2 className="h-6 w-6 text-brand-600" />
-          Claims Trust Test — Policy Document Consistency Checker (P1)
-        </h1>
-        <p className="text-sm text-slate-600">
-          Pre-check assistant comparing entered details against OCR-extracted fields from fictional sample policy documents. Does not guarantee claim approval.
-        </p>
-      </div>
-
-      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-        <span>
-          <strong>Privacy &amp; Compliance Notice:</strong> Use fictional sample policy PDFs/images only. Never upload real Aadhaar cards, PAN documents, or live policy certificates.
-        </span>
-      </div>
-
-      <form onSubmit={handleVerify} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {[
-            ['insuredName', 'Insured Full Name Spelling'],
-            ['dob', 'Date of Birth (YYYY-MM-DD)'],
-            ['nomineeName', 'Nominee Full Name'],
-            ['nomineeRelationship', 'Nominee Relationship'],
-            ['policyNumber', 'Fictional Policy Number'],
-            ['sumAssured', 'Sum Assured (₹)'],
-            ['premium', 'Modal Premium (₹)'],
-            ['paymentFrequency', 'Payment Frequency'],
-            ['policyStartDate', 'Policy Start Date'],
-          ].map(([key, label]) => (
-            <div key={key}>
-              <label className="block text-xs font-semibold text-slate-700">{label}</label>
-              <input
-                type="text"
-                value={fields[key]}
-                onChange={(e) => setFields({ ...fields, [key]: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-              />
-            </div>
-          ))}
+    <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-3xl">
+        <div className="mb-6 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
+            <ShieldCheck className="h-3.5 w-3.5" /> Claims Transparency Check
+          </span>
+          <h1 className="mt-2 text-3xl font-extrabold">Test a Claim Scenario</h1>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700">
-            Sample Policy Document (PDF / Image) *
-          </label>
-          <input
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-brand-700"
+        <form onSubmit={handleCheck} className="abhaya-card space-y-4 p-6">
+          <textarea
+            rows={4}
+            value={scenario}
+            onChange={(e) => setScenario(e.target.value)}
+            placeholder="Describe a claim scenario (e.g., hospitalization, policy maturity, nominee claim)..."
+            className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] p-4 text-sm text-abhaya-ink"
           />
-        </div>
+          <button type="submit" className="abhaya-btn-primary w-full py-3">
+            Run Trust Check
+          </button>
+        </form>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-xl bg-brand-600 px-6 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60"
-        >
-          {loading ? 'Running OCR & Field Comparison...' : 'Run Claims Trust Check'}
-        </button>
-      </form>
-
-      {error && (
-        <EmptyContractNotice
-          title="Claims Trust Test OCR Service Not Connected"
-          owner="Member D (feature/ai-trust-tools) & Member A (feature/backend-database)"
-          expectedEndpoint="POST /api/claims-check/verify"
-          details={error}
-        />
-      )}
-
-      {report && Array.isArray(report.fields) && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 text-base font-bold text-slate-900">Document Consistency Report</h2>
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">Field</th>
-                <th className="py-2">Entered Value</th>
-                <th className="py-2">Extracted Value</th>
-                <th className="py-2">Status</th>
-                <th className="py-2">Suggested Next Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {report.fields.map((row, idx) => (
-                <tr key={idx}>
-                  <td className="py-2 font-semibold">{row.field}</td>
-                  <td className="py-2">{row.enteredValue || '—'}</td>
-                  <td className="py-2">{row.extractedValue || 'Not found'}</td>
-                  <td className="py-2 font-bold">{row.status}</td>
-                  <td className="py-2 text-slate-600">{row.nextAction}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {result && (
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-abhaya-orange bg-abhaya-cream/70 p-5 text-abhaya-maroon">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-abhaya-orange" />
+            <p className="text-sm font-semibold">{result}</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

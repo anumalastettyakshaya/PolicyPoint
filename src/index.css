@@ -1,3 +1,52 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#FFF8F0] text-[#2A0A0E] antialiased;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply focus:border-abhaya-orange focus:outline-none focus:ring-2 focus:ring-abhaya-peach/50;
+  }
+}
+
+@layer components {
+  .abhaya-card {
+    @apply rounded-2xl border border-abhaya-peach/60 bg-white shadow-sm transition hover:shadow-md;
+  }
+
+  .abhaya-btn-primary {
+    @apply rounded-full bg-abhaya-maroon px-6 py-2.5 text-sm font-bold text-white shadow transition hover:bg-abhaya-orange;
+  }
+
+  .abhaya-btn-secondary {
+    @apply rounded-full border border-abhaya-maroon bg-white px-6 py-2.5 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-cream/60;
+  }
+
+  .abhaya-badge {
+    @apply inline-flex items-center rounded-full bg-abhaya-cream px-3 py-1 text-xs font-bold text-abhaya-maroon;
+  }
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}

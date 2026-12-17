@@ -1,51 +1,54 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import React from "react";
+import { Check } from "lucide-react";
 
-const STAGES = [
-  { id: 1, name: 'Assessment Questionnaire', path: '/assess' },
-  { id: 2, name: 'Coverage & Gap Breakdown', path: '/coverage' },
-  { id: 3, name: 'Product Selection & Tweaking', path: '/recommendations' },
-  { id: 4, name: 'Digital Advisory Booking', path: '/advisors' },
+const STEPS = [
+  { id: 1, label: "Profile" },
+  { id: 2, label: "Coverage Gap" },
+  { id: 3, label: "Suggested Plans" },
+  { id: 4, label: "Book Advisor" },
 ];
 
-export default function JourneyStepper({ currentStage }) {
+export default function JourneyStepper({ currentStep = 1 }) {
   return (
-    <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        {STAGES.map((stage) => {
-          const isCompleted = stage.id < currentStage;
-          const isCurrent = stage.id === currentStage;
+    <div className="mb-8 rounded-2xl border border-abhaya-peach/60 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        {STEPS.map((step, idx) => {
+          const isDone = currentStep > step.id;
+          const isActive = currentStep === step.id;
           return (
-            <Link
-              key={stage.id}
-              to={stage.path}
-              className={`flex items-center gap-3 rounded-lg border p-2.5 transition ${
-                isCurrent
-                  ? 'border-brand-600 bg-brand-50/70 text-brand-900'
-                  : isCompleted
-                  ? 'border-emerald-200 bg-emerald-50/40 text-emerald-900'
-                  : 'border-slate-100 bg-slate-50 text-slate-500 hover:bg-slate-100'
-              }`}
-            >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  isCurrent
-                    ? 'bg-brand-600 text-white'
-                    : isCompleted
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-700'
-                }`}
-              >
-                {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : stage.id}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
-                  Stage {stage.id}
-                </p>
-                <p className="truncate text-xs font-semibold">{stage.name}</p>
+            <React.Fragment key={step.id}>
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
+                    isDone
+                      ? "bg-abhaya-orange text-white"
+                      : isActive
+                      ? "bg-abhaya-maroon text-white ring-4 ring-abhaya-peach/50"
+                      : "bg-abhaya-cream text-abhaya-maroon/70"
+                  }`}
+                >
+                  {isDone ? <Check className="h-4 w-4" /> : step.id}
+                </div>
+                <span
+                  className={`hidden text-sm font-bold sm:inline ${
+                    isActive
+                      ? "text-abhaya-maroon"
+                      : isDone
+                      ? "text-abhaya-orange"
+                      : "text-abhaya-ink/50"
+                  }`}
+                >
+                  {step.label}
+                </span>
               </div>
-            </Link>
+              {idx < STEPS.length - 1 && (
+                <div
+                  className={`h-1 flex-1 rounded-full ${
+                    isDone ? "bg-abhaya-orange" : "bg-abhaya-cream"
+                  }`}
+                />
+              )}
+            </React.Fragment>
           );
         })}
       </div>
