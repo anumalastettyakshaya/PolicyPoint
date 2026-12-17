@@ -9,5 +9,5 @@
 | Stage 4: Advisor Listing & Slot Booking UI | Member B | Done | Wired to Member A advisor/slot endpoints + verified reviews |
 | Beginner / Experienced Modes + P1 Screens | Member B | Done | Life-Event Simulator, Claims Trust Test, Chatbot Drawer built |
 | Supabase Schema, Auth, RLS & Booking APIs | Member A | Done | Schema, migrations, RLS, Storage, Auth, Profile save/no-save, and atomic Advisor Booking APIs built on `feature/backend-database` |
-| Official Dataset, HLV/Needs & Rate Engine | Member C | Not Started | Awaiting Member C (`feature/recommendation-engine`) |
-| Gemini RAG Chatbot, OCR & E2E Tests | Member D | Not Started | Awaiting Member D (`feature/ai-trust-tools`) |
+| Official Dataset, HLV/Needs & Rate Engine | Member C | Done | `src/engine/*`, `src/data/*`, `server/routes/engineRoutes.js`, 64 unit tests merged to `main` |
+| Gemini RAG Chatbot, OCR & E2E Tests | Member D | Done | `src/ai/*`, `src/document/*`, `PlanAwareAssistant`, `ClaimsTrustChecker`, `POST /api/ai/chat`, and 58 AI/Route/OCR/E2E tests integrated on `agent` |
