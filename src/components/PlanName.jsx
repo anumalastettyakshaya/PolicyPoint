@@ -1,21 +1,47 @@
 ﻿import { useTranslation } from "react-i18next";
 
-// Exact dictionary of plan names (we will add your exact Supabase names next if any are still in English)
+// Exact full-name dictionary for PolicyPoint's real Supabase products
 const PLAN_NAME_MAP = {
-  "Saral Jeevan Bima": { te: "సరళ్ జీవన్ బీమా", hi: "सरल जीवन बीमा" },
-  "Pure Term Plan": { te: "ప్యూర్ టర్మ్ ప్లాన్", hi: "प्योर टर्म प्लान" },
-  "Term Insurance Plan": { te: "టర్మ్ బీమా ప్లాన్", hi: "टर्म बीमा प्लान" },
-  "Whole Life Plan": { te: "పూర్తి జీవిత బీమా ప్లాన్", hi: "होल लाइफ प्लान" },
-  "Endowment Plan": { te: "ఎండోమెంట్ ప్లాన్", hi: "एंडोमेंट प्लान" },
-  "Money Back Plan": { te: "మనీ బ్యాక్ ప్లాన్", hi: "मनी बैक प्लान" },
-  "Child Plan": { te: "పిల్లల బీమా ప్లాన్", hi: "चाइल्ड प्लान" },
-  "Retirement Plan": { te: "పదవీ విరమణ ప్లాన్", hi: "रिटायरमेंट प्लान" },
-  "ULIP": { te: "యులిప్ (ULIP)", hi: "यूलिप (ULIP)" },
-  "Life Insurance Plan": { te: "జీవిత బీమా ప్లాన్", hi: "जीवन बीमा प्लान" },
+  "Saffron Kesaro Loan Cover": {
+    te: "సాఫ్రాన్ కేసరో లోన్ కవర్",
+    hi: "सैफ्रॉन केसरो लोन कवर",
+  },
+  "Saffron Kesaro Mini": {
+    te: "సాఫ్రాన్ కేసరో మినీ",
+    hi: "सैफ्रॉन केसरो मिनी",
+  },
+  "Saffron Kesaro Return": {
+    te: "సాఫ్రాన్ కేసరో రిటర్న్",
+    hi: "सैफ्रॉन केसरो रिटर्न",
+  },
+  "Saffron Kesaro Rising Cover": {
+    te: "సాఫ్రాన్ కేసరో రైజింగ్ కవర్",
+    hi: "सैफ्रॉन केसरो राइजिंग कवर",
+  },
+  "Saffron Kesaro Term": {
+    te: "సాఫ్రాన్ కేసరో టర్మ్",
+    hi: "सैफ्रॉन केसरो टर्म",
+  },
+  "Saffron Amarvel Guaranteed": {
+    te: "సాఫ్రాన్ అమర్‌వేల్ గ్యారంటీడ్",
+    hi: "सैफ्रॉन अमरवेल गारंटीड",
+  },
 };
 
+// Word-level fallback so NO card ever shows half-English, half-Telugu
 const TERM_REPLACEMENTS = {
   te: [
+    [/\bSaffron\b/gi, "సాఫ్రాన్"],
+    [/\bKesaro\b/gi, "కేసరో"],
+    [/\bAmarvel\b/gi, "అమర్‌వేల్"],
+    [/\bLoan Cover\b/gi, "లోన్ కవర్"],
+    [/\bRising Cover\b/gi, "రైజింగ్ కవర్"],
+    [/\bGuaranteed\b/gi, "గ్యారంటీడ్"],
+    [/\bReturn\b/gi, "రిటర్న్"],
+    [/\bMini\b/gi, "మినీ"],
+    [/\bCover\b/gi, "కవర్"],
+    [/\bLoan\b/gi, "లోన్"],
+    [/\bRising\b/gi, "రైజింగ్"],
     [/\bPure Term\b/gi, "ప్యూర్ టర్మ్"],
     [/\bTerm Plan\b/gi, "టర్మ్ ప్లాన్"],
     [/\bLife Insurance\b/gi, "జీవిత బీమా"],
@@ -37,17 +63,22 @@ const TERM_REPLACEMENTS = {
     [/\bPlus\b/gi, "ప్లస్"],
     [/\bMax\b/gi, "మాక్స్"],
     [/\bSmart\b/gi, "స్మార్ట్"],
-    [/\bBima\b/gi, "బీమా"],
-    [/\bJeevan\b/gi, "జీవన్"],
-    [/\bSaral\b/gi, "సరళ్"],
-    [/\bAnand\b/gi, "ఆనంద్"],
-    [/\bUtsav\b/gi, "ఉత్సవ్"],
-    [/\bTech\b/gi, "టెక్"],
     [/\bGold\b/gi, "గోల్డ్"],
     [/\bStar\b/gi, "స్టార్"],
     [/\bCare\b/gi, "కేర్"],
   ],
   hi: [
+    [/\bSaffron\b/gi, "सैफ्रॉन"],
+    [/\bKesaro\b/gi, "केसरो"],
+    [/\bAmarvel\b/gi, "अमरवेल"],
+    [/\bLoan Cover\b/gi, "लोन कवर"],
+    [/\bRising Cover\b/gi, "राइजिंग कवर"],
+    [/\bGuaranteed\b/gi, "गारंटीड"],
+    [/\bReturn\b/gi, "रिटर्न"],
+    [/\bMini\b/gi, "मिनी"],
+    [/\bCover\b/gi, "कवर"],
+    [/\bLoan\b/gi, "लोन"],
+    [/\bRising\b/gi, "राइजिंग"],
     [/\bPure Term\b/gi, "प्योर टर्म"],
     [/\bTerm Plan\b/gi, "टर्म प्लान"],
     [/\bLife Insurance\b/gi, "जीवन बीमा"],
@@ -57,7 +88,6 @@ const TERM_REPLACEMENTS = {
     [/\bPlan\b/gi, "प्लान"],
     [/\bTerm\b/gi, "टर्म"],
     [/\bProtection\b/gi, "सुरक्षा"],
-    [/\bProtect\b/gi, "प्रोटेक्ट"],
     [/\bSavings\b/gi, "बचत"],
     [/\bRetirement\b/gi, "रिटायरमेंट"],
     [/\bPension\b/gi, "पेंशन"],
@@ -68,21 +98,16 @@ const TERM_REPLACEMENTS = {
     [/\bPlus\b/gi, "प्लस"],
     [/\bMax\b/gi, "मैक्स"],
     [/\bSmart\b/gi, "स्मार्ट"],
-    [/\bBima\b/gi, "बीमा"],
-    [/\bJeevan\b/gi, "जीवन"],
-    [/\bSaral\b/gi, "सरल"],
   ],
 };
 
 function getActiveLang(i18nLang) {
-  // 1. Check Google Translate cookie first (e.g. googtrans=/en/te)
   if (typeof document !== "undefined") {
     const match = document.cookie.match(/googtrans=\/[a-z-]+\/([a-z-]+)/i);
     if (match && match[1]) {
       return match[1].slice(0, 2).toLowerCase();
     }
   }
-  // 2. Fall back to i18next language
   return (i18nLang || "en").slice(0, 2).toLowerCase();
 }
 
