@@ -3,13 +3,20 @@ import { useJourney } from '../../context/JourneyContext';
 import PlanAwareAssistant from '../PlanAwareAssistant.jsx';
 
 export default function PlanChatbotDrawer({ isOpen, onClose }) {
-  const { selectedProduct, calculationResult, explanationMode } = useJourney();
+  const {
+    selectedProduct,
+    calculationResult,
+    explanationMode,
+    chatbotOpen,
+    setChatbotOpen,
+  } = useJourney();
   const [launcherOpen, setLauncherOpen] = useState(false);
 
-  const effectiveOpen = Boolean(isOpen || launcherOpen);
+  const effectiveOpen = Boolean(isOpen || chatbotOpen || launcherOpen);
 
   const handleClose = () => {
     setLauncherOpen(false);
+    setChatbotOpen?.(false);
     onClose?.();
   };
 
@@ -17,7 +24,10 @@ export default function PlanChatbotDrawer({ isOpen, onClose }) {
     return (
       <button
         type="button"
-        onClick={() => setLauncherOpen(true)}
+        onClick={() => {
+          setLauncherOpen(true);
+          setChatbotOpen?.(true);
+        }}
         aria-label="Open PolicyPoint assistant"
         title="Ask AbhayaBhima Assistant"
         className="fixed bottom-5 right-5 z-50 flex h-16 w-16 items-center justify-center rounded-full border-2 border-abhaya-orange bg-white p-1 shadow-xl ring-4 ring-abhaya-peach/40 transition-transform duration-200 hover:scale-105 hover:border-abhaya-maroon focus:outline-none focus:ring-4 focus:ring-abhaya-orange/50"
