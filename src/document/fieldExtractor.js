@@ -1,4 +1,4 @@
-const LABELS = {
+ï»¿const LABELS = {
   insuredName: [
     'insured full name', 'Name of the Policy Holder', 'life assured name', 'life assured',
     'name of life assured', 'policyholder name', 'name of insured', 'policyholder',
@@ -53,7 +53,7 @@ function isUncertainOcrValue(field, value, confidence, source) {
     return true;
   }
   if (/[\uFFFD]|\?{2,}/.test(value)) return true;
-  if (source === 'ocr' && ['sumAssured', 'premium'].includes(field) && /[ol]/i.test(value.replace(/^(?:rs\.?|inr|?)/i, ''))) {
+  if (source === 'ocr' && ['sumAssured', 'premium'].includes(field) && /[ol]/i.test(value.replace(/^(?:rs\.?|inr|â‚¹)/i, ''))) {
     return true;
   }
   return false;
@@ -75,7 +75,7 @@ export function extractPolicyFields(pages) {
     const lines = String(pageText ?? '').split(/\r?\n/);
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      const separator = line.match(/^\s*[\W]*([^:|—–-]{2,60})\s*(?:[:|—–]|\s-\s)\s*(.*?)\s*$/)
+      const separator = line.match(/^\s*[\W]*([^:|â€”â€“-]{2,60})\s*(?:[:|â€”â€“]|\s-\s)\s*(.*?)\s*$/)
         ?? line.match(/^\s*[\W]*([A-Za-z][A-Za-z .]{2,40}?)\s{2,}(.*?)\s*$/);
       if (!separator) continue;
       const label = normalizeLabel(separator[1]);
@@ -104,3 +104,4 @@ export function extractPolicyFields(pages) {
   }
   return extracted;
 }
+
