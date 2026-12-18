@@ -233,3 +233,4 @@ export function comparePolicyFields(enteredFields = {}, extractedFields = {}) {
 }
 
 export { buildClaimsTrustReport };
+

@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { aiTrustAdapter } from '../services/aiTrustServiceAdapter.js';
 import { useJourney } from '../context/JourneyContext.jsx';
 import {
+  buildSafeExternalChatHistory,
   extractAssessmentFieldsFromText,
   formatInrPlain,
   getAssessmentMissingFields,
   getAssessmentNextPrompt,
+  isAssessmentUpdateMessage,
+  isPersonalizedCalculationQuestion,
 } from '../ai/conversationAgent.js';
 import {
   SUPPORTED_LANGUAGES,
@@ -135,6 +139,7 @@ export default function PlanAwareAssistant({
   explanationMode,
   service = aiTrustAdapter,
 }) {
+  const navigate = useNavigate();
   const journey = useJourney?.() ?? null;
   const effectiveCalculationContext = calculationContext ?? journey?.calculationResult ?? null;
   const [localMessages, setLocalMessages] = useState([{
@@ -206,7 +211,7 @@ export default function PlanAwareAssistant({
         `• Protection Gap: ${formatInrPlain(calc.protectionGap)}`,
         topRec
           ? `• Top matched sample plan: ${topRec.productName} (${topRec.productCategory || topRec.productType}, suggested cover ${formatInrPlain(topRec.recommendedSumAssured)})`
-          : null,
+          : copy.noPlanMatch,
         '',
         copy.optionalPrompt,
       ].filter((line) => line !== null).join('\n'),
@@ -225,7 +230,6 @@ export default function PlanAwareAssistant({
       setActiveLanguage(turnLang);
     }
     const copy = getLocalizedCopy(turnLang);
-    const nextHistory = [...messages, { role: 'user', text: message }].slice(-12);
     setMessages((current) => [...current, { role: 'user', text: message }]);
     setInput('');
     setSending(true);
@@ -234,25 +238,43 @@ export default function PlanAwareAssistant({
       const isOnAssessmentRoute = typeof window !== 'undefined' && window.location?.pathname === '/assess';
       const currentForm = journey?.assessmentForm ?? {};
       const extraction = journey?.updateAssessmentFields
-        ? extractAssessmentFieldsFromText(message, currentForm, messages.slice(-12))
+        ? extractAssessmentFieldsFromText(message, currentForm, messages.slice(-12), turnLang)
         : { updates: {}, goalUpdates: [], mergedForm: currentForm, fieldsMentioned: [], confirmedYes: false, wantsCalculation: false };
 
       const isRecommendationAsk = /\b(recommend|suggest|which\s+plan|best\s+plan|help\s+me\s+(?:choose|pick|find))\b/i.test(message)
         && !/\b(fill|update|calculate|assessment|form)\b/i.test(message);
-
-      const looksLikeAssessmentTurn = Boolean(journey?.updateAssessmentFields) && !isRecommendationAsk && (
-        extraction.fieldsMentioned.length >= 2
-        || (isOnAssessmentRoute && (extraction.fieldsMentioned.length >= 1 || extraction.confirmedYes || extraction.wantsCalculation))
-        || (extraction.pendingSlot != null && (extraction.fieldsMentioned.length >= 1 || extraction.confirmedYes || extraction.wantsCalculation))
-        || (/\b(?:fill|update|change|correct)\s+(?:my\s+)?(?:assessment|form|age|income|expenses|dependants?|loans?|savings|cover|gender|goal)\b/i.test(message) && (extraction.fieldsMentioned.length >= 1 || extraction.wantsCalculation))
-      );
+      const looksLikeAssessmentTurn = Boolean(journey?.updateAssessmentFields)
+        && isAssessmentUpdateMessage(message, extraction, { isOnAssessmentRoute, isRecommendationAsk });
 
       if (looksLikeAssessmentTurn) {
+        if (!isOnAssessmentRoute) navigate('/assess');
         if (Object.keys(extraction.updates).length > 0 || extraction.goalUpdates.length > 0) {
           journey.updateAssessmentFields(extraction.updates, extraction.goalUpdates);
         }
         const nextForm = extraction.mergedForm;
         const missing = getAssessmentMissingFields(nextForm, turnLang);
+
+        if (extraction.declinedOptional) {
+          setMessages((current) => [...current, {
+            role: 'assistant',
+            text: copy.optionalSkipped,
+            citations: [],
+            mode: 'assessment-assistant',
+          }]);
+          setSpokenResponse(copy.optionalSkipped);
+          return;
+        }
+        if (extraction.confirmedOptional || extraction.needsOptionalClarification) {
+          const prompt = getAssessmentNextPrompt(nextForm, extraction, turnLang);
+          setMessages((current) => [...current, {
+            role: 'assistant',
+            text: prompt,
+            citations: [],
+            mode: 'assessment-assistant',
+          }]);
+          setSpokenResponse(prompt);
+          return;
+        }
 
         // Automatically run official calculation as soon as all required fields are complete & valid
         if (missing.length === 0 || extraction.wantsCalculation) {
@@ -291,18 +313,10 @@ export default function PlanAwareAssistant({
       const response = await service.askPlanChatbot({
         message,
         selectedProductId,
-        calculationContext: effectiveCalculationContext,
+        calculationContext: isPersonalizedCalculationQuestion(message) ? effectiveCalculationContext : null,
         explanationMode,
         language: turnLang,
-        history: nextHistory.slice(0, -1).map((m) => ({ role: m.role, text: m.text })),
-        assessmentSummary: journey?.assessmentForm
-          ? {
-            age: journey.assessmentForm.age || undefined,
-            dependants: journey.assessmentForm.dependants || undefined,
-            annualIncome: journey.assessmentForm.annualIncome || undefined,
-            monthlyExpenses: journey.assessmentForm.monthlyExpenses || undefined,
-          }
-          : null,
+        history: buildSafeExternalChatHistory(messages),
       });
       if (response.language && response.language !== activeLanguage) {
         setActiveLanguage(response.language);

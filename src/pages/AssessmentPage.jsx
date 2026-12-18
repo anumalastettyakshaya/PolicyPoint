@@ -44,6 +44,10 @@ export default function AssessmentPage() {
   // Keep raw string so backspacing never injects an automatic "0"
   const handleChange = (field, value) => {
     if (field === "isSmoker") {
+      if (value === "") {
+        setForm((prev) => ({ ...prev, isSmoker: false, isSmokerConfirmed: false }));
+        return;
+      }
       const boolVal = value === true || value === "smoker";
       setForm((prev) => ({ ...prev, isSmoker: boolVal, isSmokerConfirmed: true }));
       return;
@@ -145,7 +149,11 @@ export default function AssessmentPage() {
                       value={form[key] ?? ""}
                       onChange={(e) => handleChange(key, e.target.value)}
                       placeholder={placeholder}
-                      className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:border-abhaya-orange focus:outline-none"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none ${
+                        validationErrors.some((err) => err.field === key)
+                          ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                          : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
+                      }`}
                     />
                   </div>
                 ))}
@@ -159,7 +167,11 @@ export default function AssessmentPage() {
                     name="gender"
                     value={form.gender ?? ""}
                     onChange={(e) => handleChange("gender", e.target.value)}
-                    className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none"
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink focus:outline-none ${
+                      validationErrors.some((err) => err.field === "gender")
+                        ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                        : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
+                    }`}
                   >
                     <option value="">Select gender</option>
                     <option value="Male">Male</option>
@@ -192,10 +204,15 @@ export default function AssessmentPage() {
                   <select
                     id="assess-isSmoker"
                     name="isSmoker"
-                    value={form.isSmoker ? "smoker" : "non_smoker"}
+                    value={!form.isSmokerConfirmed ? "" : form.isSmoker ? "smoker" : "non_smoker"}
                     onChange={(e) => handleChange("isSmoker", e.target.value)}
-                    className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none"
+                    className={`w-full rounded-xl border bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none ${
+                      validationErrors.some((err) => err.field === "isSmokerConfirmed")
+                        ? "border-red-500 bg-red-50/40"
+                        : "border-abhaya-peach"
+                    }`}
                   >
+                    <option value="">Select tobacco / smoking status</option>
                     <option value="non_smoker">Non-smoker</option>
                     <option value="smoker">Smoker / Tobacco user</option>
                   </select>
@@ -360,6 +377,11 @@ export default function AssessmentPage() {
                   <p key={i} className="font-semibold text-abhaya-orange">Note: {w.message}</p>
                 ))}
               </div>
+            )}
+            {evaluationMeta?.notProvidedOptional?.length > 0 && (
+              <p className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs leading-5 text-sky-900">
+                Not provided: {evaluationMeta.notProvidedOptional.join(", ")}. These blanks are treated as zero by the calculation; they are not recorded as facts about you. Add any details to refine your results.
+              </p>
             )}
 
             {/* Key Cover Metrics */}

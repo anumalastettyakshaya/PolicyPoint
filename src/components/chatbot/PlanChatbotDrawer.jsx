@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useJourney } from '../../context/JourneyContext';
 import PlanAwareAssistant from '../PlanAwareAssistant.jsx';
 
@@ -12,16 +12,24 @@ export default function PlanChatbotDrawer({ isOpen, onClose }) {
     chatMessages,
   } = useJourney();
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
 
-  const effectiveOpen = Boolean(isOpen || chatbotOpen || launcherOpen);
+  const effectiveOpen = !minimized && Boolean(isOpen || chatbotOpen || launcherOpen);
   const hasConversation = Array.isArray(chatMessages) && chatMessages.length > 1;
 
+  useEffect(() => {
+    if (isOpen) setMinimized(false);
+  }, [isOpen]);
+
   const handleMinimize = () => {
+    setMinimized(true);
     setLauncherOpen(false);
     setChatbotOpen?.(false);
+    onClose?.();
   };
 
   const handleClose = () => {
+    setMinimized(false);
     setLauncherOpen(false);
     setChatbotOpen?.(false);
     onClose?.();
@@ -32,6 +40,7 @@ export default function PlanChatbotDrawer({ isOpen, onClose }) {
       <button
         type="button"
         onClick={() => {
+          setMinimized(false);
           setLauncherOpen(true);
           setChatbotOpen?.(true);
         }}
