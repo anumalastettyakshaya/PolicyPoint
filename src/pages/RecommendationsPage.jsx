@@ -1,79 +1,262 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import JourneyStepper from "../components/layout/JourneyStepper";
-import { CheckCircle2, ArrowRight, Sparkles } from "lucide-react";
+import { supabase } from "../lib/supabaseClient";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Sparkles,
+  BookOpen,
+  BarChart3,
+  ShieldCheck,
+  ExternalLink,
+} from "lucide-react";
 
-const SAMPLE_PLANS = [
-  { id: "term-shield", name: "Abhaya Term Shield", category: "Term", cover: "₹1.5 Cr", premium: "₹1,150/mo", fit: "96% Match" },
-  { id: "family-whole", name: "Abhaya Whole Life Plus", category: "Whole Life", cover: "₹1 Cr", premium: "₹3,400/mo", fit: "88% Match" },
-  { id: "goal-endow", name: "Abhaya Future Endowment", category: "Endowment", cover: "₹50 L", premium: "₹4,200/mo", fit: "81% Match" },
-];
+const STORAGE_KEY = "abhaya_assessment_form";
+
+const formatINR = (val) => {
+  if (!val && val !== 0) return "—";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(val));
+};
 
 export default function RecommendationsPage() {
-  const [mode, setMode] = useState("beginner");
+  const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const form = useMemo(() => {
+    try {
+      const saved = sessionStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const userAge = Number(form.age) || 0;
+  const userIncome = Number(form.annualIncome) || 0;
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadProducts() {
+      setLoading(true);
+      setErrorMsg("");
+      const { data, error } = await supabase.from("products").select("*");
+      if (!mounted) return;
+      if (error) {
+        setErrorMsg(error.message || "Could not load plans from Supabase.");
+      } else {
+        setProducts(data || []);
+      }
+      setLoading(false);
+    }
+    loadProducts();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Dynamically score each plan against user age/profile
+  const rankedPlans = useMemo(() => {
+    return products
+      .map((p) => {
+        const minAge = Number(p.min_entry_age ?? p.min_age) || 18;
+        const maxAge = Number(p.max_entry_age ?? p.max_age) || 65;
+        const type = String(p.product_type || p.category || p.type || "").toLowerCase();
+
+        let score = 72;
+        if (userAge > 0 && userAge >= minAge && userAge <= maxAge) score += 16;
+        if (userIncome > 0 && type.includes("term")) score += 8;
+        if (type.includes("whole") || type.includes("endowment")) score += 4;
+        score = Math.min(98, score);
+
+        return {
+          ...p,
+          id: p.product_id || p.id,
+          name: p.product_name || p.name || "Unnamed Plan",
+          type: p.product_type || p.category || p.type || "Life Insurance",
+          matchPct: score,
+          eligible: userAge === 0 || (userAge >= minAge && userAge <= maxAge),
+          minAge,
+          maxAge,
+          minTerm: p.min_policy_term ?? p.min_tenure ?? "—",
+          maxTerm: p.max_policy_term ?? p.max_tenure ?? "—",
+          minCover: p.min_sum_assured ?? p.min_cover,
+          maxCover: p.max_sum_assured ?? p.max_cover,
+        };
+      })
+      .sort((a, b) => b.matchPct - a.matchPct);
+  }, [products, userAge, userIncome]);
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <JourneyStepper currentStep={3} />
+        <Link
+          to="/coverage"
+          className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
+        >
+          <ArrowLeft className="h-4 w-4" /> Back to Coverage Analysis
+        </Link>
 
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold text-abhaya-maroon">Your Suggested Plans</h1>
-            <p className="text-sm text-abhaya-ink/70">Matched to your profile, tenure, and budget.</p>
+        {/* Banner */}
+        <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
+            <Sparkles className="h-3.5 w-3.5" /> Personalized Suggestions
+          </span>
+          <h1 className="mt-2 text-3xl font-extrabold">Suggested Plans for You</h1>
+          <p className="mt-1 text-sm text-abhaya-cream/90">
+            Click any plan name or button to open its full explanation, charts, and life-event customizer.
+          </p>
+        </div>
+
+        {/* Mode Toggle */}
+        <div className="mt-8 mb-6 flex w-fit items-center gap-1 rounded-full border border-abhaya-peach bg-white p-1.5 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setMode("beginner")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+              mode === "beginner"
+                ? "bg-abhaya-maroon text-white shadow-sm"
+                : "text-abhaya-maroon hover:bg-abhaya-cream/50"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" /> Beginner View
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("experienced")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+              mode === "experienced"
+                ? "bg-abhaya-orange text-white shadow-sm"
+                : "text-abhaya-maroon hover:bg-abhaya-cream/50"
+            }`}
+          >
+            <BarChart3 className="h-3.5 w-3.5" /> Experienced View
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
+            Loading official plans from Supabase...
           </div>
-          <div className="flex rounded-full border border-abhaya-peach bg-white p-1">
-            {["beginner", "experienced"].map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize transition ${
-                  mode === m ? "bg-abhaya-maroon text-white" : "text-abhaya-maroon"
-                }`}
-              >
-                {m} View
-              </button>
+        ) : errorMsg ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
+            {errorMsg}
+          </div>
+        ) : rankedPlans.length === 0 ? (
+          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
+            No plans found in the Supabase products table.
+          </div>
+        ) : mode === "beginner" ? (
+          /* ================= BEGINNER VIEW (Cards) ================= */
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {rankedPlans.map((plan) => (
+              <div key={plan.id} className="abhaya-card flex flex-col justify-between p-6">
+                <div>
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="abhaya-badge">{plan.type}</span>
+                    <span className="rounded-full bg-abhaya-cream px-2.5 py-0.5 text-xs font-extrabold text-abhaya-maroon">
+                      {plan.matchPct}% Match
+                    </span>
+                  </div>
+
+                  {/* Clickable Plan Title Link */}
+                  <Link
+                    to={`/plans/${plan.id}`}
+                    className="group inline-flex items-center gap-1.5 text-lg font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
+                  >
+                    {plan.name}
+                    <ExternalLink className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
+                  </Link>
+
+                  <p className="mt-2 text-sm leading-6 text-abhaya-ink/75">
+                    {plan.summary ||
+                      plan.description ||
+                      plan.death_benefit_summary ||
+                      "Designed to provide reliable financial protection for your family."}
+                  </p>
+
+                  <div className="mt-4 rounded-xl bg-[#FFF9F2] p-3 text-xs text-abhaya-ink/80">
+                    <p className="flex items-center gap-1.5 font-bold text-abhaya-maroon">
+                      <ShieldCheck className="h-3.5 w-3.5 text-abhaya-orange" />
+                      Why it matches you
+                    </p>
+                    <p className="mt-1">
+                      {plan.eligible
+                        ? `Eligible for your age profile (${plan.minAge}–${plan.maxAge} yrs) with flexible term options (${plan.minTerm}–${plan.maxTerm} yrs).`
+                        : `Standard entry age is ${plan.minAge}–${plan.maxAge} yrs.`}
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  to={`/plans/${plan.id}`}
+                  className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
+                >
+                  Open Plan & Charts <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
             ))}
           </div>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-3">
-          {SAMPLE_PLANS.map((plan) => (
-            <div key={plan.id} className="abhaya-card flex flex-col justify-between p-6">
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="abhaya-badge">{plan.category}</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-abhaya-orange px-2.5 py-0.5 text-xs font-bold text-white">
-                    <Sparkles className="h-3 w-3" /> {plan.fit}
-                  </span>
-                </div>
-                <h2 className="text-xl font-extrabold text-abhaya-maroon">{plan.name}</h2>
-                <div className="mt-4 space-y-2 text-sm text-abhaya-ink/80">
-                  <p className="flex items-center justify-between">
-                    <span>Base Cover</span>
-                    <strong className="text-abhaya-maroon">{plan.cover}</strong>
-                  </p>
-                  <p className="flex items-center justify-between">
-                    <span>Est. Premium</span>
-                    <strong className="text-abhaya-orange">{plan.premium}</strong>
-                  </p>
-                </div>
-                <p className="mt-3 flex items-center gap-1.5 text-xs text-abhaya-ink/65">
-                  <CheckCircle2 className="h-4 w-4 text-abhaya-orange" />
-                  {mode === "beginner"
-                    ? "Simple pure protection for family income replacement."
-                    : "Level premium, high CSR eligible, optional waiver rider."}
-                </p>
-              </div>
-              <Link
-                to={`/plans/${plan.id}`}
-                className="abhaya-btn-primary mt-6 inline-flex w-full items-center justify-center gap-2"
-              >
-                Customize & Quote <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          ))}
-        </div>
+        ) : (
+          /* ================= EXPERIENCED VIEW (Comparison Table) ================= */
+          <div className="overflow-x-auto rounded-2xl border border-abhaya-peach/60 bg-white shadow-sm">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-abhaya-maroon text-xs uppercase tracking-wider text-white">
+                <tr>
+                  <th className="px-4 py-3.5">Plan Name</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5 text-center">Match %</th>
+                  <th className="px-4 py-3.5">Entry Age</th>
+                  <th className="px-4 py-3.5">Policy Term</th>
+                  <th className="px-4 py-3.5">Sum Assured Range</th>
+                  <th className="px-4 py-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-abhaya-cream text-abhaya-ink/85">
+                {rankedPlans.map((plan) => (
+                  <tr key={plan.id} className="transition hover:bg-[#FFF9F2]">
+                    <td className="px-4 py-3.5">
+                      <Link
+                        to={`/plans/${plan.id}`}
+                        className="font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
+                      >
+                        {plan.name}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs font-semibold">{plan.type}</td>
+                    <td className="px-4 py-3.5 text-center">
+                      <span className="rounded-full bg-abhaya-cream px-2.5 py-0.5 text-xs font-extrabold text-abhaya-maroon">
+                        {plan.matchPct}%
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-xs">
+                      {plan.minAge}–{plan.maxAge} yrs
+                    </td>
+                    <td className="px-4 py-3.5 text-xs">
+                      {plan.minTerm}–{plan.maxTerm} yrs
+                    </td>
+                    <td className="px-4 py-3.5 text-xs">
+                      {formatINR(plan.minCover)} – {formatINR(plan.maxCover)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <Link
+                        to={`/plans/${plan.id}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-abhaya-orange px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-abhaya-maroon"
+                      >
+                        Details <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
