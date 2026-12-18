@@ -9,10 +9,14 @@ export const COMPARISON_STATUSES = Object.freeze({
 
 export const POLICY_FIELDS = Object.freeze([
   ['insuredName', 'Name of the Policy Holder'],
-  ['dob', 'Date of birth'],
-  ['nomineeName', 'Nominee name'],
-  ['nomineeRelationship', 'Nominee relationship'],
+  ['age', 'Age'],
+  ['gender', 'Gender'],
+  ['smokerStatus', 'Tobacco / Smoker Status'],
+  ['nomineeName', 'Nominee Name'],
+  ['nomineeRelationship', 'Nominee Relationship'],
   ['policyNumber', 'Policy number'],
+  ['policyName', 'Policy Name'],
+  ['policyTerm', 'Policy Term (Years)'],
   ['sumAssured', 'Sum assured'],
   ['premium', 'Premium'],
   ['paymentFrequency', 'Mode of Premium Payment'],
@@ -21,14 +25,24 @@ export const POLICY_FIELDS = Object.freeze([
 
 const FIELD_GUIDANCE = Object.freeze({
   insuredName: {
-    description: 'Full legal name of the life assured covered under the policy.',
+    description: 'Full legal name of the policy holder covered under the policy.',
     whyItMatters: 'Name spelling differences between your records and the policy schedule can delay identity verification during servicing or claims.',
-    mismatchAction: 'Verify the Name of the Policy Holder spelling against the policy schedule and government ID, and request an endorsement if misspelled.',
+    mismatchAction: 'Verify the policy holder name spelling against the policy schedule and government ID, and request an endorsement if misspelled.',
   },
-  dob: {
-    description: 'Date of birth of the life assured used for age and eligibility verification.',
-    whyItMatters: 'An incorrect date of birth affects age calculation, premium rating, and claim verification.',
-    mismatchAction: 'Recheck the date of birth you entered and compare it with the policy schedule and identity proof.',
+  age: {
+    description: 'Age of the policy holder shown in the policy schedule.',
+    whyItMatters: 'An incorrect age can affect eligibility, premium rating, and policy servicing.',
+    mismatchAction: 'Recheck the age entered and compare it with the policy schedule and identity proof.',
+  },
+  gender: {
+    description: 'Gender recorded for the policy holder in the policy schedule.',
+    whyItMatters: 'An incorrect personal detail can affect policy records and premium verification.',
+    mismatchAction: 'Compare the gender recorded in the policy schedule with your application details.',
+  },
+  smokerStatus: {
+    description: 'Tobacco or smoking status declared for the policy holder.',
+    whyItMatters: 'A smoking-status discrepancy may affect premium rating and policy servicing.',
+    mismatchAction: 'Check the tobacco or smoking declaration on the policy application and schedule.',
   },
   nomineeName: {
     description: 'Person designated to receive policy proceeds in the event of a death claim.',
@@ -44,6 +58,16 @@ const FIELD_GUIDANCE = Object.freeze({
     description: 'Unique identifier assigned by the insurer to the policy contract.',
     whyItMatters: 'An incorrect policy number prevents accurate policy lookup and correspondence with the insurer.',
     mismatchAction: 'Check the policy number on page 1 of your policy schedule and confirm you uploaded the right document.',
+  },
+  policyName: {
+    description: 'Name of the insurance plan shown on the policy schedule.',
+    whyItMatters: 'The plan name helps confirm that the uploaded schedule belongs to the intended policy.',
+    mismatchAction: 'Verify the plan name on the policy schedule and confirm that the correct document was selected.',
+  },
+  policyTerm: {
+    description: 'Number of years the policy cover is scheduled to remain in force.',
+    whyItMatters: 'A term discrepancy can change how long the family is protected.',
+    mismatchAction: 'Compare the policy term in years against the policy schedule.',
   },
   sumAssured: {
     description: 'Guaranteed base cover amount stated on the policy schedule.',
@@ -112,10 +136,14 @@ function normalizeDate(text) {
 function normalizeValue(field, value) {
   const text = String(value ?? '').trim();
   if (['sumAssured', 'premium'].includes(field)) return normalizeCurrencyAmount(text);
+  if (['age', 'policyTerm'].includes(field)) {
+    return text.match(/\d+(?:\.\d+)?/)?.[0] ?? text.replace(/\s+/g, ' ');
+  }
+  if (['gender', 'smokerStatus'].includes(field)) return text.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (field === 'paymentFrequency' || field === 'nomineeRelationship') {
     return text.replace(/[^A-Za-z]/g, '');
   }
-  if (field === 'dob' || field === 'policyStartDate') return normalizeDate(text);
+  if (field === 'policyStartDate') return normalizeDate(text);
   return text.replace(/\s+/g, ' ');
 }
 
@@ -156,7 +184,7 @@ function isLikelyOcrUncertainty(field, enteredNormalized, extractedNormalized, e
   if (normalizeOcrConfusables(enteredNormalized) === normalizeOcrConfusables(extractedNormalized)) {
     return true;
   }
-  if (!['sumAssured', 'premium', 'dob', 'policyStartDate'].includes(field)
+  if (!['sumAssured', 'premium', 'age', 'policyTerm', 'policyStartDate'].includes(field)
     && Math.max(enteredNormalized.length, extractedNormalized.length) >= 5
     && levenshteinDistance(enteredNormalized, extractedNormalized) <= 2) {
     return true;

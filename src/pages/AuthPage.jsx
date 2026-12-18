@@ -42,7 +42,6 @@ export default function AuthPage() {
 
   return (
     <div className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-abhaya-maroon px-4 py-12">
-      
       <div className="relative w-full max-w-md rounded-3xl border border-abhaya-peach/40 bg-white/95 p-8 shadow-2xl backdrop-blur-md">
         <div className="mb-6 text-center">
           <img

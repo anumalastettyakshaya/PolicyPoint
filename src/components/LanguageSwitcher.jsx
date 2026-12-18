@@ -1,31 +1,49 @@
-﻿import React from "react";
-import { Globe } from "lucide-react";
+﻿import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "hi", label: "हिन्दी" },
-  { code: "te", label: "తెలుగు" },
-];
+function getCurrentLangFromCookie() {
+  const match = document.cookie.match(/googtrans=\/en\/([a-z]{2})/);
+  return match ? match[1] : 'en';
+}
 
-export default function LanguageSwitcher({ value, onChange, className = "" }) {
+export default function LanguageSwitcher() {
+  const { i18n } = useTranslation();
+  const [lang, setLang] = useState(() => getCurrentLangFromCookie());
+
+  useEffect(() => {
+    const cookieLang = getCurrentLangFromCookie();
+    if (i18n.language !== cookieLang) {
+      i18n.changeLanguage(cookieLang);
+    }
+  }, [i18n]);
+
+  const handleLanguageChange = (e) => {
+    const newLang = e.target.value;
+    setLang(newLang);
+    i18n.changeLanguage(newLang);
+
+    // Clear existing cookies first
+    document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${window.location.hostname}`;
+
+    if (newLang !== 'en') {
+      document.cookie = `googtrans=/en/${newLang}; path=/`;
+    }
+
+    // Reload so Google Translate cleanly translates the entire React DOM
+    window.location.reload();
+  };
+
   return (
-    <div className={`relative inline-flex items-center ${className}`}>
-      <Globe className="pointer-events-none absolute left-3 h-4 w-4 text-abhaya-orange" />
-      <select
-        aria-label="Select language"
-        value={value}
-        onChange={(e) => onChange && onChange(e.target.value)}
-        className="cursor-pointer appearance-none rounded-full border border-abhaya-peach bg-[#FFF8F0] py-1.5 pl-9 pr-8 text-xs font-bold text-abhaya-maroon shadow-sm transition hover:border-abhaya-orange focus:border-abhaya-orange focus:outline-none focus:ring-2 focus:ring-abhaya-orange/25"
-      >
-        {LANGUAGES.map((lang) => (
-          <option key={lang.code} value={lang.code} className="bg-white text-abhaya-maroon">
-            {lang.label}
-          </option>
-        ))}
-      </select>
-      <span className="pointer-events-none absolute right-3 text-[10px] font-bold text-abhaya-maroon/70">
-        ▾
-      </span>
-    </div>
+    <select
+      aria-label="Select language"
+      value={lang}
+      onChange={handleLanguageChange}
+      className="cursor-pointer rounded-lg border border-abhaya-peach bg-[#FFF9F2] px-2.5 py-1.5 text-sm text-abhaya-maroon shadow-sm transition hover:border-abhaya-orange focus:border-abhaya-orange focus:outline-none focus:ring-2 focus:ring-abhaya-peach/50"
+    >
+      <option value="en">English</option>
+      <option value="hi">हिन्दी</option>
+      <option value="te">తెలుగు</option>
+    </select>
   );
 }

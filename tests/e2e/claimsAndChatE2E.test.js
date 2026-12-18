@@ -63,7 +63,7 @@ test('E2E: Express /api/ai/chat route answers supported and unsupported question
   }
 });
 
-test('E2E: Claims Trust Test rejects invalid files and produces full 9-field report', () => {
+test('E2E: Claims Trust Test rejects invalid files and produces full 13-field report', () => {
   assert.throws(
     () => validateDocumentFile({ name: 'notes.txt', type: 'text/plain', size: 100 }),
     /Choose a PDF, PNG, or JPEG/i,
@@ -80,8 +80,12 @@ test('E2E: Claims Trust Test rejects invalid files and produces full 9-field rep
       confidence: 100,
       text: [
         'Insured Name: Aarav Sample',
-        'Date of Birth: 14 Aug 1992',
+        'Age: 32 years',
+        'Gender: Male',
+        'Tobacco Status: Non-smoker',
         'Policy Number: POL-SAMPLE-001',
+        'Policy Name: Sample Term Plan',
+        'Policy Term: 20 years',
         'Policy Start Date: 2024-01-15',
       ].join('\n'),
     },
@@ -102,10 +106,14 @@ test('E2E: Claims Trust Test rejects invalid files and produces full 9-field rep
   const rows = comparePolicyFields(
     {
       insuredName: 'Aarav Sample',
-      dob: '1992-08-14',
+      age: '32',
+      gender: 'Male',
+      smokerStatus: 'Non-smoker',
       nomineeName: 'Kavya Sample',
       nomineeRelationship: 'Spouse',
       policyNumber: 'POL-SAMPLE-999',
+      policyName: 'Sample Term Plan',
+      policyTerm: '20',
       sumAssured: '10000000',
       premium: '15000',
       paymentFrequency: 'Annual',
@@ -115,8 +123,8 @@ test('E2E: Claims Trust Test rejects invalid files and produces full 9-field rep
   );
   const report = buildClaimsTrustReport(rows, { pages: samplePages });
 
-  assert.equal(report.fields.length, 9);
-  assert.equal(report.summary.matchCount, 7);
+  assert.equal(report.fields.length, 13);
+  assert.equal(report.summary.matchCount, 11);
   assert.equal(report.summary.mismatchCount, 1);
   assert.equal(report.summary.notFoundCount, 1);
   assert.equal(report.fields.find((r) => r.key === 'sumAssured').page, 2);
