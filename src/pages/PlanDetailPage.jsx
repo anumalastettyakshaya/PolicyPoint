@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+﻿import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { catalogue } from "../engine/webAdapter";
@@ -21,12 +21,12 @@ const LIFE_EVENTS = [
 
 const formatLakhs = (val) => {
   const num = Number(val) || 0;
-  if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)} Cr`;
-  return `₹${Math.round(num / 100000)} L`;
+  if (num >= 10000000) return `â‚¹${(num / 10000000).toFixed(2)} Cr`;
+  return `â‚¹${Math.round(num / 100000)} L`;
 };
 
 const formatINR = (val) => {
-  if (val == null || val === "") return "—";
+  if (val == null || val === "") return "â€”";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -85,8 +85,8 @@ export default function PlanDetailPage() {
             exclusions: data.key_exclusions || data.exclusions || "",
             minEntryAge: data.min_entry_age ?? data.min_age ?? 18,
             maxEntryAge: data.max_entry_age ?? data.max_age ?? 65,
-            minTenure: data.min_policy_term_years ?? data.min_tenure ?? "—",
-            maxTenure: data.max_policy_term_years ?? data.max_tenure ?? "—",
+            minTenure: data.min_policy_term_years ?? data.min_tenure ?? "â€”",
+            maxTenure: data.max_policy_term_years ?? data.max_tenure ?? "â€”",
             minSumAssured: data.min_sum_assured_inr ?? data.min_sum_assured ?? null,
             maxSumAssured: data.max_sum_assured_inr ?? data.max_sum_assured ?? null,
           });
@@ -108,7 +108,7 @@ export default function PlanDetailPage() {
     );
   };
 
-  const baseCover = 10000000; // ₹1 Cr baseline for visual comparison
+  const baseCover = 10000000; // â‚¹1 Cr baseline for visual comparison
   const adjustedCover = useMemo(() => {
     const extra = LIFE_EVENTS.filter((e) => selectedEvents.includes(e.id)).reduce(
       (sum, e) => sum + e.extraCover,
@@ -159,7 +159,7 @@ export default function PlanDetailPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <ShieldCheck className="h-3.5 w-3.5" /> {plan.productType || "Life Insurance"}
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold">{plan.productName}</h1>
+          <h1 className="mt-3 text-3xl font-extrabold"><span translate="no" className="notranslate">{plan.productName}</span></h1>
           <p className="mt-2 max-w-2xl text-sm text-abhaya-cream/90">
             {plan.summary}
           </p>
@@ -172,7 +172,7 @@ export default function PlanDetailPage() {
               Entry Age
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {plan.minEntryAge}–{plan.maxEntryAge} Years
+              {plan.minEntryAge}â€“{plan.maxEntryAge} Years
             </p>
           </div>
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
@@ -180,7 +180,7 @@ export default function PlanDetailPage() {
               Policy Term
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {plan.minTenure ?? "—"}–{plan.maxTenure ?? "—"} Years
+              {plan.minTenure ?? "â€”"}â€“{plan.maxTenure ?? "â€”"} Years
             </p>
           </div>
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
@@ -188,7 +188,7 @@ export default function PlanDetailPage() {
               Sum Assured Range
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {formatINR(plan.minSumAssured)} – {formatINR(plan.maxSumAssured)}
+              {formatINR(plan.minSumAssured)} â€“ {formatINR(plan.maxSumAssured)}
             </p>
           </div>
         </div>
@@ -251,7 +251,7 @@ export default function PlanDetailPage() {
               <span>{formatLakhs(maxCover * 0.75)}</span>
               <span>{formatLakhs(maxCover * 0.5)}</span>
               <span>{formatLakhs(maxCover * 0.25)}</span>
-              <span>₹0</span>
+              <span>â‚¹0</span>
             </div>
 
             {/* Plot Area */}
