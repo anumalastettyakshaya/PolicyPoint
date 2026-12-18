@@ -2,6 +2,7 @@ const STOP_WORDS = new Set([
   'a', 'about', 'an', 'and', 'are', 'can', 'do', 'does', 'for', 'from', 'how',
   'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on', 'or', 'please', 'the', 'this',
   'to', 'what', 'when', 'where', 'which', 'who', 'why', 'with', 'you', 'your',
+  'life', 'insurance', 'insurer', 'insurers', 'policy', 'policies', 'plan', 'plans',
 ]);
 
 const RELATED_TERMS = [
@@ -595,6 +596,7 @@ export function retrieveEvidence({
   const namedProducts = findNamedProducts(question, products);
   const namedProduct = namedProducts[0] ?? null;
   const targetProduct = namedProduct ?? selectedProduct;
+  const productQueryTokens = tokenize(stripMatchedProductNames(question, namedProducts));
   const explicitPlanReference = namedProducts.length > 0
     || /\b(?:this|that|the|selected|current)\s+(?:plan|policy|product)\b/i.test(question)
     || /\bloan cover\b/i.test(question);
@@ -632,7 +634,7 @@ export function retrieveEvidence({
   }
 
   const questionForFields = stripMatchedProductNames(question, namedProducts.length ? namedProducts : [targetProduct]);
-  const productDetailIntent = /\b(exclusion|exclusions|suicide|waiting\s+period|feature|features|benefit|benefits|payout|death|maturity|eligib|age|nri|rider|riders|surrender|lock.?in|underwriting|smoker|tobacco|minimum|maximum|cover\s+range|payment|monthly|quarterly|annual|yearly)\b/i.test(questionForFields)
+  const productDetailIntent = /\b(exclusion|exclusions|suicide|waiting\s+period|feature|features|benefit|benefits|payout|death|maturity|eligib|age|nri|rider|riders|surrender|lock.?in|underwriting|medical|health\s+test|smoker|tobacco|minimum|maximum|cover\s+range|payment|monthly|quarterly|annual|yearly)\b/i.test(questionForFields)
     || (Boolean(targetProduct) && /\bsum\s+assured\b/i.test(questionForFields)
       && !/^\s*(?:what\s+(?:is|does)|define|explain)\s+(?:a\s+)?sum\s+assured\b/i.test(questionForFields));
   const requestedProductFields = new Set();
@@ -691,13 +693,14 @@ export function retrieveEvidence({
     requestedProductFields.add('ulip-charges');
   }
 
-  const shouldSearchProducts = Boolean(namedProduct) || !(datasetTopicIntent && !explicitPlanReference);
+  const shouldSearchProducts = Boolean(namedProduct)
+    || (Boolean(targetProduct) && productDetailIntent && (!datasetTopicIntent || explicitPlanReference));
   const productDocs = shouldSearchProducts
     ? (targetProduct ? [targetProduct] : products)
       .flatMap((product) => productFacts(product, products))
       .map((fact) => ({
         ...fact,
-        score: scoreText(queryTokens, `${fact.productName ?? ''} ${fact.text}`),
+        score: scoreText(productQueryTokens, fact.text),
       }))
       .filter((fact) => targetProduct || fact.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -729,7 +732,7 @@ export function retrieveEvidence({
       }
       return {
         ...entry,
-        score: scoreText(queryTokens, entry.text) + scoreText(queryTokens, entry.term) + boost,
+        score: scoreText(productQueryTokens, entry.text) + scoreText(productQueryTokens, entry.term) + boost,
       };
     })
     .filter((entry) => entry.score > 0)
@@ -818,11 +821,16 @@ export function retrieveEvidence({
 
   const glossaryIntent = !explicitPlanReference
     && /\b(define|meaning|explain|what\s+is|what\s+does\b.*\bmean)\b/i.test(question);
-  const ranked = [...calcDocs, ...productDocs, ...glossaryDocs, ...datasetDocs]
+  const ranked = [
+    ...calcDocs,
+    ...productDocs,
+    ...glossaryDocs,
+    ...(datasetTopicIntent ? datasetDocs : []),
+  ]
     .sort((a, b) => b.score - a.score
       || (glossaryIntent ? Number(b.kind === 'glossary') - Number(a.kind === 'glossary') : 0));
   const bestScore = ranked[0]?.score ?? 0;
-  if (bestScore < 2.5 && !explicitPlanReference) {
+  if (bestScore < 2.5) {
     return [];
   }
   return ranked

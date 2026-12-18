@@ -121,7 +121,7 @@ export default function BenefitTweaker({ product }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Payment Frequency</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Mode of Premium Payment</label>
             <div className="flex flex-wrap gap-2">
               {['Annual', 'Half-Yearly', 'Quarterly', 'Monthly'].map((freq) => (
                 <button

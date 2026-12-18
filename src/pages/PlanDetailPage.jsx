@@ -1,6 +1,6 @@
 ﻿import PlanName from "../components/PlanName";
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { catalogue } from "../engine/webAdapter";
 import {
@@ -45,12 +45,13 @@ const formatINR = (val) => {
 };
 
 export default function PlanDetailPage() {
-  const { productId } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { productId } = useParams();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedEvents, setSelectedEvents] = useState([]);
+
 
   useEffect(() => {
     let mounted = true;
@@ -161,6 +162,9 @@ export default function PlanDetailPage() {
   const diff = adjustedCover - baseCover;
   const baseHeight = Math.max(12, Math.round((baseCover / maxCover) * 100));
   const adjHeight = Math.max(12, Math.round((adjustedCover / maxCover) * 100));
+  const planFilterParam = encodeURIComponent(
+    plan.productType || plan.category || plan.productName || ""
+  );
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
@@ -170,7 +174,7 @@ export default function PlanDetailPage() {
           onClick={() => navigate(-1)}
           className="inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
         >
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
         </button>
 
         {/* 1. HEADER: ONLY THE PLAN NAME */}
@@ -183,6 +187,16 @@ export default function PlanDetailPage() {
             {plan.summary}
           </p>
         </div>
+
+        <aside
+          aria-label="Fictional sample product notice"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <p className="font-extrabold">Fictional Sample Product – Demonstration Only</p>
+          <p className="mt-1 text-sm">
+            These details are fictional demonstration content, not an offer, policy document, or official insurance product disclosure.
+          </p>
+        </aside>
 
         {/* Key Specs Grid */}
         <div className="grid gap-4 sm:grid-cols-3">
@@ -348,30 +362,45 @@ export default function PlanDetailPage() {
 
         {/* 3. BOTTOM DIALOG BOX */}
         <div className="rounded-2xl border-2 border-abhaya-peach bg-[#FFF9F2] p-6 text-abhaya-maroon shadow-sm">
-          <h3 className="text-base font-extrabold">Want to take this plan or book an advisor?</h3>
-          <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
-            {cameFromRecommendations
-              ? "Book a consultation with an advisor who specializes in this plan type."
-              : "To proceed with this policy, enter your basic details in Get a Plan first."}
-          </p>
           {cameFromRecommendations ? (
-            <Link
-              to="/advisors"
-              state={{
-                planSpecialisation: advisorSpecialisation,
-                planName: plan.productName,
-              }}
-              className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
-            >
-              Book an advisor <ArrowRight className="h-4 w-4" />
-            </Link>
+            <>
+              <h3 className="text-base font-extrabold">
+                Ready to talk to a specialist for this plan?
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
+                Connect directly with advisors specialized in{" "}
+                <strong>{plan.productType || plan.productName}</strong> to review coverage,
+                riders, and next steps.
+              </p>
+              <Link
+                to={`/advisors?plan=${planFilterParam}`}
+                state={{
+                  planSpecialisation: advisorSpecialisation,
+                  planName: plan.productName,
+                }}
+                className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
+              >
+                Book Advisor for this Plan <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
           ) : (
-            <Link
-              to="/assess"
-              className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
-            >
-              Go to Get a Plan <ArrowRight className="h-4 w-4" />
-            </Link>
+            <>
+              <h3 className="text-base font-extrabold">
+                Want to take this plan or book an advisor?
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
+                To proceed with this policy or schedule a consultation with a verified advisor,
+                please enter your basic details in <strong>Get a Plan</strong> first. Once your
+                profile is completed, you can check eligibility and book an advisor tailored to your
+                needs.
+              </p>
+              <Link
+                to="/assess"
+                className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
+              >
+                Go to Get a Plan <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
           )}
         </div>
       </div>

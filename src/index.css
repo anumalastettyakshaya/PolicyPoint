@@ -60,26 +60,42 @@ body,
   padding: 0;
   overflow-x: hidden;
 }
-/* === Telugu & Multilingual Typography Fix === */
-html.translated-ltr,
-html.translated-rtl,
-body {
-  font-family: 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+/* Global Responsive Fixes for Mobile & Tablet */
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
-/* Prevent Telugu vowel/consonant marks from overlapping */
-font,
-p,
-span,
-a,
-button,
-h1, h2, h3, h4, h5, h6,
-li, label {
-  line-height: 1.65 !important;
+img, video, svg {
+  max-width: 100%;
+  height: auto;
 }
 
-/* Stop stretched letter-spacing from breaking Telugu conjuncts */
-header, nav, header a, nav a, header button, nav button {
-  letter-spacing: normal !important;
-  white-space: nowrap;
+@media (max-width: 768px) {
+  h1 {
+    font-size: 1.65rem !important;
+    line-height: 1.25 !important;
+  }
+  h2 {
+    font-size: 1.25rem !important;
+  }
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .abhaya-card {
+    padding: 1.25rem !important;
+  }
+}
+
+@media (max-width: 480px) {
+  h1 {
+    font-size: 1.4rem !important;
+  }
+  .abhaya-btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
 }

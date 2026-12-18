@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { answerFromEvidence, createPlanChatService } from '../src/ai/answerEngine.js';
+import { retrieveEvidence } from '../src/ai/retriever.js';
 import assistantData from '../src/ai/knowledge-base/assistant-data.json' with { type: 'json' };
 
 const root = new URL('../src/ai/knowledge-base/', import.meta.url);
@@ -10,6 +11,26 @@ const knowledgeBase = {
   glossary: await readFile(new URL('glossary.md', root), 'utf8'),
   assistantData,
 };
+
+test('does not retrieve unrelated life-policy glossary facts for a general medical question', () => {
+  const evidence = retrieveEvidence({
+    question: 'Why do life insurers ask for a medical exam?',
+    knowledgeBase,
+  });
+
+  assert.deepEqual(evidence, []);
+});
+
+test('keeps selected-product underwriting facts available for product questions', () => {
+  const product = knowledgeBase.products.find(({ product_name }) => product_name === 'Saffron Kesaro Term');
+  const evidence = retrieveEvidence({
+    question: 'Does this plan require medical tests?',
+    selectedProductId: product.product_id,
+    knowledgeBase,
+  });
+
+  assert.ok(evidence.some(({ id }) => id.includes(product.product_id) && id.endsWith('-underwriting')));
+});
 
 test('grounds selected-product responses in official product fields', () => {
   const product = knowledgeBase.products[0];
@@ -227,14 +248,14 @@ test('uses deterministic fallback if Gemini has no server key', async () => {
   assert.equal(result.mode, 'grounded-fallback');
   assert.ok(result.citations.length > 0);
   assert.match(result.answer, /In simple terms: the amount the policy promises to pay/);
-  assert.equal(result.notice, undefined);
+  assert.match(result.notice, /Gemini is not configured on the PolicyPoint API/);
 });
 
 test('handles greetings without searching for policy facts', async () => {
   const service = createPlanChatService({ knowledgeBase });
   const result = await service.askPlanChatbot({ message: 'hi' });
 
-  assert.match(result.answer, /Hi! I can help explain/);
+  assert.match(result.answer, /Hi! I can explain general insurance concepts/);
   assert.deepEqual(result.citations, []);
   assert.equal(result.notice, undefined);
 });
@@ -282,6 +303,40 @@ test('Gemini creates a short answer grounded in selected evidence', async () => 
   assert.equal(result.citations.length, 1);
   assert.match(result.citations[0], /Glossary: Sum assured/);
   assert.doesNotMatch(result.answer, /guaranteed return|claim approval/i);
+});
+
+test('accepts product numbers when evidence and response differ only in whitespace', async () => {
+  const service = createPlanChatService({
+    apiKey: 'test-key',
+    knowledgeBase,
+    fetchImpl: async (_url, options) => {
+      const request = JSON.parse(options.body);
+      const evidence = JSON.parse(request.contents[0].parts[0].text).evidence;
+      const featureFact = evidence.find(({ id }) => id.endsWith('-features'));
+      assert.ok(featureFact);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  answer: 'Cover ranges from Rs 25 lakh to Rs 25 crore, with terms from 10 to 40 years.',
+                  evidenceIds: [featureFact.id],
+                }),
+              }],
+            },
+          }],
+        }),
+      };
+    },
+  });
+  const result = await service.askPlanChatbot({
+    message: 'What are the key benefits of Saffron Kesaro Term?',
+  });
+
+  assert.equal(result.mode, 'gemini-grounded');
+  assert.equal(result.citations.length, 1);
 });
 
 test('rejects generated numeric claims that are absent from selected evidence', async () => {
@@ -390,7 +445,7 @@ test('falls back safely when the Gemini provider fails', async () => {
   const result = await service.askPlanChatbot({ message: 'Explain sum assured.' });
 
   assert.equal(result.mode, 'grounded-fallback');
-  assert.match(result.notice, /Gemini is temporarily unavailable/);
+  assert.match(result.notice, /Gemini could not complete this request/);
   assert.ok(result.citations.length > 0);
 });
 
@@ -596,4 +651,219 @@ test('refuses unrelated out-of-domain queries instead of single-word false match
   });
   assert.match(result.answer, /couldn’t find (?:that detail|tax-filing)/i);
   assert.deepEqual(result.citations, []);
+});
+
+test('asks Gemini general insurance questions even when retrieval has no evidence', async () => {
+  const emptyKnowledgeBase = { products: [], glossary: '', assistantData: {} };
+  let called = false;
+  const service = createPlanChatService({
+    apiKey: 'mock-key',
+    knowledgeBase: emptyKnowledgeBase,
+    fetchImpl: async (_url, options) => {
+      called = true;
+      const request = JSON.parse(options.body);
+      const prompt = JSON.parse(request.contents[0].parts[0].text);
+      assert.equal(prompt.intent, 'general');
+      assert.deepEqual(prompt.evidence, []);
+      assert.match(request.systemInstruction.parts[0].text, /broadly accepted concepts/i);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  answer: 'Insurance pooling shares the financial impact of losses across a group of policyholders.',
+                  evidenceIds: [],
+                }),
+              }],
+            },
+          }],
+        }),
+      };
+    },
+  });
+
+  const result = await service.askPlanChatbot({ message: 'How does insurance pooling work?' });
+  assert.equal(called, true);
+  assert.equal(result.mode, 'gemini');
+  assert.equal(result.intent, 'general');
+  assert.match(result.answer, /shares the financial impact/i);
+  assert.deepEqual(result.citations, []);
+});
+
+test('sends an HLV contextual follow-up to Gemini as a general education question', async () => {
+  const history = [
+    { role: 'user', text: 'What is HLV?' },
+    { role: 'assistant', text: 'Human Life Value (HLV) estimates the present value of income that may support a family.' },
+  ];
+  const service = createPlanChatService({
+    apiKey: 'mock-key',
+    knowledgeBase: { products: [], glossary: '', assistantData: {} },
+    fetchImpl: async (_url, options) => {
+      const request = JSON.parse(options.body);
+      const prompt = JSON.parse(request.contents[0].parts[0].text);
+      assert.equal(prompt.intent, 'general');
+      assert.match(prompt.question, /Follow-up about Human Life Value \(HLV\)/);
+      assert.match(prompt.question, /What's the use\?/);
+      assert.equal(prompt.recentConversation.length, 2);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({
+                answer: 'HLV gives a family an income-based benchmark for discussing life cover.',
+                evidenceIds: [],
+              }) }],
+            },
+          }],
+        }),
+      };
+    },
+  });
+
+  const result = await service.askPlanChatbot({
+    message: "What's the use?",
+    history,
+    selectedProductId: 'stale-product-context',
+  });
+  assert.equal(result.intent, 'general');
+  assert.equal(result.mode, 'gemini');
+  assert.match(result.answer, /income-based benchmark/i);
+});
+
+test('answers HLV practical-use follow-ups locally in the selected Indian language', () => {
+  const cases = [
+    {
+      message: 'मेरे परिवार के लिए यह क्यों महत्वपूर्ण है?',
+      language: 'hi',
+      expected: /HLV उपयोगी है/,
+    },
+    {
+      message: 'నా కుటుంబానికి ఇది ఎందుకు ముఖ్యం?',
+      language: 'te',
+      expected: /HLV ఉపయోగకరమైనది/,
+    },
+  ];
+
+  for (const { message, language, expected } of cases) {
+    const result = answerFromEvidence({
+      message,
+      language,
+      knowledgeBase,
+      history: [
+        { role: 'user', text: 'What is HLV?' },
+        { role: 'assistant', text: 'Human Life Value (HLV) estimates the present value of income that may support a family.' },
+      ],
+    });
+    assert.match(result.answer, expected);
+  }
+});
+
+test('keeps product responses grounded in selected RAG evidence', async () => {
+  const product = knowledgeBase.products[0];
+  const service = createPlanChatService({
+    apiKey: 'mock-key',
+    knowledgeBase,
+    fetchImpl: async (_url, options) => {
+      const prompt = JSON.parse(JSON.parse(options.body).contents[0].parts[0].text);
+      assert.equal(prompt.intent, 'product');
+      const evidence = prompt.evidence.find((item) => item.source.includes(product.product_id));
+      assert.ok(evidence);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  answer: 'The sample product details list its benefits.',
+                  evidenceIds: [evidence.id],
+                }),
+              }],
+            },
+          }],
+        }),
+      };
+    },
+  });
+
+  const result = await service.askPlanChatbot({
+    message: `What benefits are listed for ${product.product_name}?`,
+  });
+  assert.equal(result.intent, 'product');
+  assert.equal(result.mode, 'gemini-grounded');
+  assert.ok(result.citations.some((citation) => citation.includes(product.product_id)));
+});
+
+test('refuses product-specific details that retrieval cannot verify', async () => {
+  const product = knowledgeBase.products[0];
+  let providerCalled = false;
+  const service = createPlanChatService({
+    apiKey: 'mock-key',
+    knowledgeBase,
+    fetchImpl: async () => {
+      providerCalled = true;
+      throw new Error('Should not call Gemini without relevant product evidence.');
+    },
+  });
+
+  const result = await service.askPlanChatbot({
+    message: `What is the zebra enrollment provision for ${product.product_name}?`,
+  });
+  assert.equal(providerCalled, false);
+  assert.equal(result.mode, 'verified-evidence-missing');
+  assert.match(result.answer, /could not find verified sample details/i);
+  assert.deepEqual(result.citations, []);
+});
+
+test('routes calculation requests to engine results or the assessment page', async () => {
+  let providerCalled = false;
+  const service = createPlanChatService({
+    apiKey: 'mock-key',
+    knowledgeBase,
+    fetchImpl: async () => {
+      providerCalled = true;
+      throw new Error('Calculation requests must not use Gemini for math.');
+    },
+  });
+  const withoutResult = await service.askPlanChatbot({ message: 'What is my protection gap?' });
+  assert.equal(withoutResult.intent, 'calculation');
+  assert.equal(withoutResult.route, '/assess');
+  assert.equal(withoutResult.mode, 'engine-required');
+
+  const withResult = await service.askPlanChatbot({
+    message: 'What is my protection gap?',
+    calculationContext: { protectionGap: 1250000, requiredCover: 2000000 },
+  });
+  assert.equal(withResult.intent, 'calculation');
+  assert.equal(withResult.mode, 'engine-result');
+  assert.match(withResult.answer, /Protection gap: 12,50,000/);
+  assert.equal(providerCalled, false);
+});
+
+test('routes navigation using only known application routes', async () => {
+  const service = createPlanChatService({ apiKey: 'mock-key', knowledgeBase });
+  const result = await service.askPlanChatbot({ message: 'Where can I see my coverage results?' });
+  assert.equal(result.intent, 'navigation');
+  assert.equal(result.route, '/coverage');
+  assert.equal(result.mode, 'navigation');
+});
+
+test('reports Gemini credential rejection without exposing the key', async () => {
+  let loggedError;
+  const service = createPlanChatService({
+    apiKey: 'deliberately-invalid-test-key',
+    knowledgeBase: { products: [], glossary: '', assistantData: {} },
+    onProviderError: (error) => { loggedError = error; },
+    fetchImpl: async () => ({ ok: false, status: 403 }),
+  });
+  const result = await service.askPlanChatbot({ message: 'How does insurance pooling work?' });
+
+  assert.equal(loggedError?.status, 403);
+  assert.equal(result.mode, 'assistant-unavailable');
+  assert.match(result.notice, /HTTP 403/);
+  assert.match(result.notice, /verify GEMINI_API_KEY/);
+  assert.doesNotMatch(JSON.stringify(result), /deliberately-invalid-test-key/);
 });

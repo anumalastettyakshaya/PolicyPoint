@@ -29,9 +29,9 @@ export function buildClaimsTrustReport(fields, { pages = [] } = {}) {
 
   if (fields.length > 0 && matchingFields.length === fields.length) {
     overallStatus = 'ALL_MATCHED';
-    overallTitle = 'All details match your policy document!';
+    overallTitle = `All ${fields.length} entered policy details match your policy document!`;
     overallExplanation = `All ${fields.length} entered policy details match the uploaded document exactly (case-sensitive). Everything looks consistent and you can proceed with your claim using these details. Note: this confirms document consistency only and does not represent approval of an insurance claim.`;
-  } else if (fields.length > 0 && matchingFields.length === 0) {
+  } else if (fields.length > 0 && matchingFields.length === 0 && mismatchingFields.length > 0) {
     overallStatus = 'MISMATCHES_FOUND';
     overallTitle = 'None of the entered details match the uploaded document.';
     overallExplanation = 'None of the values you entered matched the uploaded policy document (case-sensitive). Please double-check every form entry and make sure you uploaded the correct policy document.';

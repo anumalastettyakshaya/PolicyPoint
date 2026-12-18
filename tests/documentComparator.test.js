@@ -125,7 +125,7 @@ test('marks uncertain OCR readings and low-confidence pages as NEEDS MANUAL REVI
   assert.equal(rows.find((row) => row.key === 'policyNumber').status, 'NEEDS MANUAL REVIEW');
   assert.equal(rows.find((row) => row.key === 'nomineeName').status, 'NEEDS MANUAL REVIEW');
   assert.equal(report.manualReviewFields.length, 3);
-  assert.equal(report.overallStatus, 'MISMATCHES_FOUND');
+  assert.equal(report.overallStatus, 'REVIEW_REQUIRED');
   assert.match(report.ocrWarning, /OCR scan confidence is low/i);
 });
 
@@ -174,7 +174,7 @@ test('Case A: produces ALL_MATCHED summary with field descriptions and no-claim 
   assert.equal(report.overallStatus, 'ALL_MATCHED');
   assert.equal(report.summary.matchCount, 13);
   assert.equal(report.summary.mismatchCount, 0);
-  assert.match(report.overallTitle, /All details match your policy document/i);
+  assert.match(report.overallTitle, /All 13 entered policy details match your policy document/i);
   assert.match(report.overallExplanation, /not represent approval of an insurance claim/i);
   assert.ok(report.fields.every((row) => row.fieldDescription && row.explanation && row.status === 'MATCH'));
 });

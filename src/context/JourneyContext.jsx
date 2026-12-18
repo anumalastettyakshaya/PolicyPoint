@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { engineAdapter } from '../services/engineServiceAdapter';
-import { detectSystemDefaultLanguage, getLocalizedCopy } from '../ai/languages';
+import { getLocalizedCopy } from '../ai/languages';
+import i18n, { getAppLanguage } from '../i18n/i18n.js';
 
 const JourneyContext = createContext(null);
 
@@ -26,6 +27,12 @@ export const EMPTY_ASSESSMENT_FORM = {
   goals: [{ name: '', targetYear: '', estimatedAmount: '' }],
 };
 
+export const INITIAL_ASSESSMENT_CONVERSATION = Object.freeze({
+  status: 'idle',
+  pendingField: null,
+  needsClarification: false,
+});
+
 const initialAssessment = {
   age: '',
   gender: '',
@@ -39,7 +46,7 @@ const initialAssessment = {
   desiredTenure: 20,
   affordableMonthlyPremium: '',
   paymentFrequency: 'Annual',
-  goals: [], // Connected to customer_goals schema from Member C
+  goals: [{ name: '', targetYear: '', estimatedAmount: '' }], // Connected to customer_goals schema from Member C
   saveConsent: false, // false = "Use once — don't save"
 };
 
@@ -62,15 +69,6 @@ function readLocalStorageJson(key, fallback) {
     return parsed ?? fallback;
   } catch {
     return fallback;
-  }
-}
-
-function getInitialChatLanguage() {
-  try {
-    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('abhaya_chat_language') : null;
-    return saved || detectSystemDefaultLanguage();
-  } catch {
-    return 'en';
   }
 }
 
@@ -110,6 +108,7 @@ export function JourneyProvider({ children }) {
     ...EMPTY_ASSESSMENT_FORM,
     ...readStoredJson(ASSESSMENT_STORAGE_KEY, {}),
   }));
+  const [assessmentConversation, setAssessmentConversation] = useState(INITIAL_ASSESSMENT_CONVERSATION);
   const [assessment, setAssessment] = useState(() => ({
     ...initialAssessment,
     ...toEngineFormPayload(readStoredJson(ASSESSMENT_STORAGE_KEY, {})),
@@ -122,10 +121,9 @@ export function JourneyProvider({ children }) {
   const [evaluationMeta, setEvaluationMeta] = useState(storedEval?.meta ?? null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [chatbotOpen, setChatbotOpen] = useState(false);
-  const [chatLanguage, setChatLanguage] = useState(getInitialChatLanguage);
   const [chatMessages, setChatMessages] = useState(() => [{
     role: 'assistant',
-    text: getLocalizedCopy(getInitialChatLanguage()).greeting,
+    text: getLocalizedCopy(getAppLanguage(i18n.language)).greeting,
     citations: [],
     mode: null,
   }]);
@@ -158,16 +156,6 @@ export function JourneyProvider({ children }) {
       // Ignore local storage errors cleanly
     }
   }, [activeAdvisorBooking, bookedAdvisorSlots]);
-
-  useEffect(() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('abhaya_chat_language', chatLanguage);
-      }
-    } catch {
-      // Ignore storage errors cleanly
-    }
-  }, [chatLanguage]);
 
   // Output strictly populated from Member A's booking API
   const [bookingConfirmation, setBookingConfirmation] = useState(null);
@@ -205,6 +193,14 @@ export function JourneyProvider({ children }) {
       }
       return next;
     });
+    setCalculationResult(null);
+    setRecommendations([]);
+    setEvaluationMeta(null);
+    try {
+      sessionStorage.removeItem(EVALUATION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   const evaluateAssessmentForm = useCallback(async (formOverride = null) => {
@@ -278,6 +274,7 @@ export function JourneyProvider({ children }) {
 
   const resetJourney = () => {
     setAssessmentForm(EMPTY_ASSESSMENT_FORM);
+    setAssessmentConversation(INITIAL_ASSESSMENT_CONVERSATION);
     setAssessment(initialAssessment);
     setCalculationResult(null);
     setRecommendations([]);
@@ -302,6 +299,8 @@ export function JourneyProvider({ children }) {
         assessmentForm,
         setAssessmentForm,
         updateAssessmentFields,
+        assessmentConversation,
+        setAssessmentConversation,
         evaluateAssessmentForm,
         assessment,
         setAssessment,
@@ -314,8 +313,6 @@ export function JourneyProvider({ children }) {
         setSelectedProduct,
         chatbotOpen,
         setChatbotOpen,
-        chatLanguage,
-        setChatLanguage,
         chatMessages,
         setChatMessages,
         autoScrollNonce,

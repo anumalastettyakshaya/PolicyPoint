@@ -1,4 +1,4 @@
-ï»¿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ShieldCheck, Mail, Lock, User } from "lucide-react";
 import { authService } from "../services/authService.js";
@@ -144,7 +144,7 @@ export default function AuthPage() {
                 required
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                placeholder="••••••••"
                 className="w-full rounded-xl border border-abhaya-peach/80 bg-[#FFF9F2] py-2.5 pl-10 pr-4 text-sm text-abhaya-ink"
               />
             </div>
@@ -165,7 +165,7 @@ export default function AuthPage() {
 
         <div className="mt-5 flex items-center justify-center gap-2 text-xs text-abhaya-ink/60">
           <ShieldCheck className="h-4 w-4 text-abhaya-orange" />
-          <span>Consent-first â€¢ Your data is never shared</span>
+          <span>Consent-first • Your data is never shared</span>
         </div>
       </div>
     </div>
