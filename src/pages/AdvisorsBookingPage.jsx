@@ -164,10 +164,7 @@ export default function AdvisorsBookingPage() {
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
-          <h1 className="text-3xl font-extrabold">Advisor Booking</h1>
-          <p className="mt-1 text-sm text-abhaya-cream/90">
-            Select an available date &amp; time slot to schedule your consultation. Booked slots update live for everyone.
-          </p>
+          <h1 className="text-3xl font-extrabold">Book Your Advisor</h1>
         </div>
 
         {booking && (

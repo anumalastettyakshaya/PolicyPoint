@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { supabase } from "../lib/supabaseClient";
+import { evaluateWeb } from "../engine/webAdapter";
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,6 +8,7 @@ import {
   BookOpen,
   BarChart3,
   ShieldCheck,
+  AlertTriangle,
   ExternalLink,
 } from "lucide-react";
 
@@ -23,10 +24,7 @@ const formatINR = (val) => {
 };
 
 export default function RecommendationsPage() {
-  const [mode, setMode] = useState("beginner");
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
 
   const form = useMemo(() => {
     try {
@@ -37,60 +35,17 @@ export default function RecommendationsPage() {
     }
   }, []);
 
-  const userAge = Number(form.age) || 0;
-  const userIncome = Number(form.annualIncome) || 0;
-
-  useEffect(() => {
-    let mounted = true;
-    async function loadProducts() {
-      setLoading(true);
-      setErrorMsg("");
-      const { data, error } = await supabase.from("products").select("*");
-      if (!mounted) return;
-      if (error) {
-        setErrorMsg(error.message || "Could not load plans from Supabase.");
-      } else {
-        setProducts(data || []);
-      }
-      setLoading(false);
+  // Run Member C's official deterministic recommendation engine
+  const engineResult = useMemo(() => {
+    try {
+      return evaluateWeb(form);
+    } catch (err) {
+      return { valid: false, error: err.message };
     }
-    loadProducts();
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  }, [form]);
 
-  // Temporary frontend scoring until Member C connects her real recommendation engine API
-  const rankedPlans = useMemo(() => {
-    return products
-      .map((p) => {
-        const minAge = Number(p.min_entry_age ?? p.min_age) || 18;
-        const maxAge = Number(p.max_entry_age ?? p.max_age) || 65;
-        const type = String(p.product_type || p.category || p.type || "").toLowerCase();
-
-        let score = 72;
-        if (userAge > 0 && userAge >= minAge && userAge <= maxAge) score += 16;
-        if (userIncome > 0 && type.includes("term")) score += 8;
-        if (type.includes("whole") || type.includes("endowment")) score += 4;
-        score = Math.min(98, score);
-
-        return {
-          ...p,
-          id: p.product_id || p.id,
-          name: p.product_name || p.name || "Unnamed Plan",
-          type: p.product_type || p.category || p.type || "Life Insurance",
-          matchPct: score,
-          eligible: userAge === 0 || (userAge >= minAge && userAge <= maxAge),
-          minAge,
-          maxAge,
-          minTerm: p.min_policy_term ?? p.min_tenure ?? "—",
-          maxTerm: p.max_policy_term ?? p.max_tenure ?? "—",
-          minCover: p.min_sum_assured ?? p.min_cover,
-          maxCover: p.max_sum_assured ?? p.max_cover,
-        };
-      })
-      .sort((a, b) => b.matchPct - a.matchPct);
-  }, [products, userAge, userIncome]);
+  const rankedPlans = engineResult?.valid ? engineResult.recommendations || [] : [];
+  const notRecommended = engineResult?.valid ? engineResult.notRecommended || [] : [];
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
@@ -105,125 +60,188 @@ export default function RecommendationsPage() {
         {/* Banner */}
         <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
-            <Sparkles className="h-3.5 w-3.5" /> Personalized Suggestions
+            <Sparkles className="h-3.5 w-3.5" /> Official Engine Recommendations
           </span>
           <h1 className="mt-2 text-3xl font-extrabold">Suggested Plans for You</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
-            Compare match scores visually at a glance, then click any plan for full charts and life-event customization.
+            Scored deterministically out of 100 (Protection Fit + Budget Fit + Purpose Fit + Tenure Fit).
           </p>
         </div>
 
-        {/* TOP BAR CHART COMPARING ALL MATCHES */}
-        {!loading && !errorMsg && rankedPlans.length > 0 && (
+        {/* If form is incomplete / engine says invalid */}
+        {!engineResult?.valid && (
+          <div className="mt-8 rounded-2xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900">
+            <p className="font-extrabold">Complete your assessment to see real engine matches.</p>
+            <p className="mt-1 text-xs">
+              {engineResult?.error ||
+                "Missing required profile fields (like age, gender, or income) needed by the recommendation engine."}
+            </p>
+            <Link
+              to="/assessment"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-abhaya-maroon px-4 py-2 text-xs font-bold text-white hover:bg-abhaya-orange"
+            >
+              Go to Assessment <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
+        {/* TRUE VERTICAL BAR GRAPH COMPARING ALL REAL ENGINE MATCHES */}
+        {engineResult?.valid && rankedPlans.length > 0 && (
           <div className="mt-8 rounded-3xl border border-abhaya-peach/60 bg-white p-6 shadow-sm sm:p-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="flex items-center gap-2 text-base font-extrabold text-abhaya-maroon">
-                  <BarChart3 className="h-5 w-5 text-abhaya-orange" /> Match Score Comparison
+                  <BarChart3 className="h-5 w-5 text-abhaya-orange" /> Match Score Bar Graph
                 </h2>
                 <p className="text-xs text-abhaya-ink/65">
-                  Side-by-side comparison of all suggested plans ranked by profile match %.
+                  Real rule-based scores from the recommendation engine (Y-axis: 0 to 100).
                 </p>
               </div>
-              <span className="rounded-full bg-abhaya-cream/70 px-3 py-1 text-[11px] font-bold text-abhaya-maroon">
-                Top {Math.min(rankedPlans.length, 8)} Plans Shown
-              </span>
+              <div className="flex items-center gap-4 text-[11px] font-bold text-abhaya-ink/70">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-abhaya-orange" /> Top 3 Picks
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-abhaya-maroon" /> Other Matches
+                </span>
+              </div>
             </div>
 
-            <div className="space-y-3.5">
-              {rankedPlans.slice(0, 8).map((plan, idx) => (
-                <div key={plan.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-12">
-                  <div className="sm:col-span-4">
-                    <Link
-                      to={`/plans/${plan.id}`}
-                      className="truncate text-xs font-extrabold text-abhaya-maroon hover:text-abhaya-orange hover:underline"
-                    >
-                      {plan.name}
-                    </Link>
-                    <p className="text-[10px] font-semibold text-abhaya-ink/50">{plan.type}</p>
+            <div className="overflow-x-auto pb-2">
+              <div className="min-w-[560px]">
+                {/* Graph area: Y-axis + gridlines + vertical bars */}
+                <div className="flex items-end gap-3">
+                  {/* Y-axis labels */}
+                  <div className="flex h-64 flex-col justify-between pr-1 text-right text-[11px] font-bold text-abhaya-ink/50">
+                    <span>100%</span>
+                    <span>75%</span>
+                    <span>50%</span>
+                    <span>25%</span>
+                    <span>0%</span>
                   </div>
-                  <div className="sm:col-span-7">
-                    <div className="h-4 w-full overflow-hidden rounded-full bg-abhaya-cream/70">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          idx < 3 ? "bg-abhaya-orange" : "bg-abhaya-maroon/80"
-                        }`}
-                        style={{ width: `${plan.matchPct}%` }}
-                      />
+
+                  {/* Bars + horizontal gridlines */}
+                  <div className="relative flex h-64 flex-1 items-end justify-around gap-3 border-b-2 border-l-2 border-abhaya-maroon/30 px-3">
+                    {/* Horizontal gridlines */}
+                    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+                      {[100, 75, 50, 25, 0].map((tick) => (
+                        <div
+                          key={tick}
+                          className={`w-full ${
+                            tick === 0
+                              ? "border-transparent"
+                              : "border-t border-dashed border-abhaya-peach/70"
+                          }`}
+                        />
+                      ))}
                     </div>
-                  </div>
-                  <div className="text-right text-xs font-extrabold text-abhaya-maroon sm:col-span-1">
-                    {plan.matchPct}%
+
+                    {/* Vertical bars */}
+                    {rankedPlans.map((plan, idx) => (
+                      <Link
+                        key={plan.productId}
+                        to={`/plans/${plan.productId}`}
+                        className="group relative z-10 flex h-full flex-1 flex-col items-center justify-end"
+                        title={`${plan.productName}: ${plan.score}% Match`}
+                      >
+                        <span className="mb-1.5 text-xs font-extrabold text-abhaya-maroon transition group-hover:scale-110">
+                          {plan.score}%
+                        </span>
+
+                        <div
+                          className={`w-full max-w-[52px] rounded-t-xl shadow-sm transition-all duration-500 group-hover:brightness-110 ${
+                            idx < 3
+                              ? "bg-gradient-to-t from-abhaya-orange to-amber-400"
+                              : "bg-gradient-to-t from-abhaya-maroon to-rose-700"
+                          }`}
+                          style={{ height: `${Math.max(4, plan.score)}%` }}
+                        />
+                      </Link>
+                    ))}
                   </div>
                 </div>
-              ))}
+
+                {/* X-axis labels directly under each bar */}
+                <div className="mt-2.5 flex items-start gap-3 pl-10">
+                  <div className="flex flex-1 justify-around gap-3 px-3">
+                    {rankedPlans.map((plan) => (
+                      <Link
+                        key={plan.productId}
+                        to={`/plans/${plan.productId}`}
+                        className="flex-1 text-center text-[11px] font-bold leading-tight text-abhaya-maroon hover:text-abhaya-orange hover:underline"
+                      >
+                        {plan.productName.length > 16
+                          ? `${plan.productName.slice(0, 15)}…`
+                          : plan.productName}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
         {/* Mode Toggle */}
-        <div className="mt-8 mb-6 flex w-fit items-center gap-1 rounded-full border border-abhaya-peach bg-white p-1.5 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setMode("beginner")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
-              mode === "beginner"
-                ? "bg-abhaya-maroon text-white shadow-sm"
-                : "text-abhaya-maroon hover:bg-abhaya-cream/50"
-            }`}
-          >
-            <BookOpen className="h-3.5 w-3.5" /> Beginner View
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("experienced")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
-              mode === "experienced"
-                ? "bg-abhaya-orange text-white shadow-sm"
-                : "text-abhaya-maroon hover:bg-abhaya-cream/50"
-            }`}
-          >
-            <BarChart3 className="h-3.5 w-3.5" /> Experienced View
-          </button>
-        </div>
+        {engineResult?.valid && rankedPlans.length > 0 && (
+          <div className="mt-8 mb-6 flex w-fit items-center gap-1 rounded-full border border-abhaya-peach bg-white p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setMode("beginner")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+                mode === "beginner"
+                  ? "bg-abhaya-maroon text-white shadow-sm"
+                  : "text-abhaya-maroon hover:bg-abhaya-cream/50"
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Beginner View
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("experienced")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+                mode === "experienced"
+                  ? "bg-abhaya-orange text-white shadow-sm"
+                  : "text-abhaya-maroon hover:bg-abhaya-cream/50"
+              }`}
+            >
+              <BarChart3 className="h-3.5 w-3.5" /> Experienced View
+            </button>
+          </div>
+        )}
 
-        {loading ? (
-          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
-            Loading official plans from Supabase...
+        {/* Cards / Table */}
+        {engineResult?.valid && rankedPlans.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
+            {engineResult.message || "No eligible plans matched your profile and budget."}
           </div>
-        ) : errorMsg ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
-            {errorMsg}
-          </div>
-        ) : rankedPlans.length === 0 ? (
-          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
-            No plans found in the Supabase products table.
-          </div>
-        ) : mode === "beginner" ? (
+        ) : engineResult?.valid && mode === "beginner" ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {rankedPlans.map((plan) => (
-              <div key={plan.id} className="abhaya-card flex flex-col justify-between p-6">
+              <div key={plan.productId} className="abhaya-card flex flex-col justify-between p-6">
                 <div>
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className="abhaya-badge">{plan.type}</span>
+                    <span className="abhaya-badge">{plan.productType}</span>
                     <span className="rounded-full bg-abhaya-cream px-2.5 py-0.5 text-xs font-extrabold text-abhaya-maroon">
-                      {plan.matchPct}% Match
+                      {plan.score}% Match
                     </span>
                   </div>
 
                   <Link
-                    to={`/plans/${plan.id}`}
+                    to={`/plans/${plan.productId}`}
                     className="group inline-flex items-center gap-1.5 text-lg font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                   >
-                    {plan.name}
+                    {plan.productName}
                     <ExternalLink className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
                   </Link>
 
-                  <p className="mt-2 text-sm leading-6 text-abhaya-ink/75">
-                    {plan.summary ||
-                      plan.description ||
-                      plan.death_benefit_summary ||
-                      "Designed to provide reliable financial protection for your family."}
+                  <p className="mt-2 text-sm font-semibold text-abhaya-ink/85">
+                    Cover: {formatINR(plan.recommendedSumAssured)} • {plan.recommendedTenure} yrs
+                  </p>
+                  <p className="text-xs text-abhaya-ink/65">
+                    {plan.monthlyPremium != null
+                      ? `Est. ${formatINR(plan.monthlyPremium)}/month (${plan.paymentFrequency})`
+                      : "Single premium option"}
                   </p>
 
                   <div className="mt-4 rounded-xl bg-[#FFF9F2] p-3 text-xs text-abhaya-ink/80">
@@ -231,16 +249,21 @@ export default function RecommendationsPage() {
                       <ShieldCheck className="h-3.5 w-3.5 text-abhaya-orange" />
                       Why it matches you
                     </p>
-                    <p className="mt-1">
-                      {plan.eligible
-                        ? `Eligible for your age profile (${plan.minAge}–${plan.maxAge} yrs) with flexible term options (${plan.minTerm}–${plan.maxTerm} yrs).`
-                        : `Standard entry age is ${plan.minAge}–${plan.maxAge} yrs.`}
-                    </p>
+                    <p className="mt-1">{plan.matchReason}</p>
                   </div>
+
+                  {plan.tradeOffs && (
+                    <div className="mt-3 rounded-xl bg-amber-50 p-3 text-[11px] text-amber-900">
+                      <p className="flex items-center gap-1 font-bold">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> Note
+                      </p>
+                      <p className="mt-0.5">{plan.tradeOffs}</p>
+                    </div>
+                  )}
                 </div>
 
                 <Link
-                  to={`/plans/${plan.id}`}
+                  to={`/plans/${plan.productId}`}
                   className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
                 >
                   Open Plan & Charts <ArrowRight className="h-4 w-4" />
@@ -248,58 +271,82 @@ export default function RecommendationsPage() {
               </div>
             ))}
           </div>
-        ) : (
+        ) : engineResult?.valid ? (
           <div className="overflow-x-auto rounded-2xl border border-abhaya-peach/60 bg-white shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="bg-abhaya-maroon text-xs uppercase tracking-wider text-white">
                 <tr>
                   <th className="px-4 py-3.5">Plan Name</th>
                   <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5 text-center">Match %</th>
-                  <th className="px-4 py-3.5">Entry Age</th>
-                  <th className="px-4 py-3.5">Policy Term</th>
-                  <th className="px-4 py-3.5">Sum Assured Range</th>
+                  <th className="px-4 py-3.5 text-center">Score</th>
+                  <th className="px-4 py-3.5 text-center">Breakdown (P/B/Pu/T)</th>
+                  <th className="px-4 py-3.5">Recommended Cover</th>
+                  <th className="px-4 py-3.5">Est. Monthly</th>
                   <th className="px-4 py-3.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-abhaya-cream text-abhaya-ink/85">
-                {rankedPlans.map((plan) => (
-                  <tr key={plan.id} className="transition hover:bg-[#FFF9F2]">
-                    <td className="px-4 py-3.5">
-                      <Link
-                        to={`/plans/${plan.id}`}
-                        className="font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
-                      >
-                        {plan.name}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs font-semibold">{plan.type}</td>
-                    <td className="px-4 py-3.5 text-center">
-                      <span className="rounded-full bg-abhaya-cream px-2.5 py-0.5 text-xs font-extrabold text-abhaya-maroon">
-                        {plan.matchPct}%
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs">
-                      {plan.minAge}–{plan.maxAge} yrs
-                    </td>
-                    <td className="px-4 py-3.5 text-xs">
-                      {plan.minTerm}–{plan.maxTerm} yrs
-                    </td>
-                    <td className="px-4 py-3.5 text-xs">
-                      {formatINR(plan.minCover)} – {formatINR(plan.maxCover)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <Link
-                        to={`/plans/${plan.id}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-abhaya-orange px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-abhaya-maroon"
-                      >
-                        Details <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {rankedPlans.map((plan) => {
+                  const sb = plan.scoreBreakdown || {};
+                  return (
+                    <tr key={plan.productId} className="transition hover:bg-[#FFF9F2]">
+                      <td className="px-4 py-3.5">
+                        <Link
+                          to={`/plans/${plan.productId}`}
+                          className="font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
+                        >
+                          {plan.productName}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs font-semibold">{plan.productType}</td>
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="rounded-full bg-abhaya-cream px-2.5 py-0.5 text-xs font-extrabold text-abhaya-maroon">
+                          {plan.score}%
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-center text-xs font-mono">
+                        {sb.protection_fit ?? 0}/{sb.budget_fit ?? 0}/{sb.purpose_fit ?? 0}/
+                        {sb.tenure_fit ?? 0}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs font-semibold">
+                        {formatINR(plan.recommendedSumAssured)} ({plan.recommendedTenure} yrs)
+                      </td>
+                      <td className="px-4 py-3.5 text-xs">
+                        {plan.monthlyPremium != null ? formatINR(plan.monthlyPremium) : "—"}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <Link
+                          to={`/plans/${plan.productId}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-abhaya-orange px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-abhaya-maroon"
+                        >
+                          Details <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+        ) : null}
+
+        {/* Ineligible plans explanation (transparent rule-based output) */}
+        {engineResult?.valid && notRecommended.length > 0 && (
+          <div className="mt-8 rounded-2xl border border-abhaya-peach/60 bg-white p-6 shadow-sm">
+            <h3 className="text-sm font-extrabold text-abhaya-maroon">
+              Why other plans were filtered out
+            </h3>
+            <div className="mt-3 space-y-2">
+              {notRecommended.map((item) => (
+                <div
+                  key={item.productId}
+                  className="rounded-xl bg-[#FFF9F2] px-4 py-2.5 text-xs text-abhaya-ink/80"
+                >
+                  <strong className="text-abhaya-maroon">{item.productName}:</strong>{" "}
+                  {(item.reasons || []).join(" ")}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

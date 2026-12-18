@@ -57,18 +57,14 @@ export default function ExploreCataloguePage() {
         <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md sm:flex-row sm:items-center">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
-              <ShieldCheck className="h-3.5 w-3.5" /> Official Dataset Catalogue
             </span>
-            <h1 className="mt-3 text-3xl font-extrabold">Explore Life Insurance Plans</h1>
-            <p className="mt-1 text-sm text-abhaya-cream/90">
-              Clear, beginner-friendly details for every plan directly from the official database.
-            </p>
+            <h1 className="mt-3 text-3xl font-extrabold">Explore Available Life Insurance Plans</h1>
           </div>
           <Link
             to="/assess"
             className="inline-flex shrink-0 items-center gap-2 rounded-full bg-abhaya-orange px-6 py-3 text-sm font-bold text-white shadow transition hover:bg-white hover:text-abhaya-maroon"
           >
-            <Sparkles className="h-4 w-4" /> Get a Plan (Personalize)
+            <Sparkles className="h-4 w-4" /> Get a Plan
           </Link>
         </div>
 

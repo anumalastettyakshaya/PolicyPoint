@@ -144,7 +144,11 @@ export default function AssessmentPage() {
                       value={form[key] ?? ""}
                       onChange={(e) => handleChange(key, e.target.value)}
                       placeholder={placeholder}
-                      className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:border-abhaya-orange focus:outline-none"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none ${
+                        validationErrors.some((err) => err.field === key)
+                          ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                          : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
+                      }`}
                     />
                   </div>
                 ))}
@@ -158,7 +162,11 @@ export default function AssessmentPage() {
                     name="gender"
                     value={form.gender ?? ""}
                     onChange={(e) => handleChange("gender", e.target.value)}
-                    className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none"
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink focus:outline-none ${
+                      validationErrors.some((err) => err.field === "gender")
+                        ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                        : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
+                    }`}
                   >
                     <option value="">Select gender</option>
                     <option value="Male">Male</option>
