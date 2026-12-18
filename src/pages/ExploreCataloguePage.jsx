@@ -100,7 +100,7 @@ export default function ExploreCataloguePage() {
         {/* States */}
         {loading ? (
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm font-semibold text-abhaya-ink/70">
-            Loading official plans from Supabase...
+            Loading official plans...
           </div>
         ) : errorMsg ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
@@ -184,7 +184,7 @@ export default function ExploreCataloguePage() {
                     to={`/plans/${id}`}
                     className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
                   >
-                    Personalize & See Full Details <ArrowRight className="h-4 w-4" />
+                    See Details <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               );
