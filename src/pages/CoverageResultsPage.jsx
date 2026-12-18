@@ -9,6 +9,7 @@ import {
   BarChart3,
   CheckCircle2,
 } from "lucide-react";
+import { useJourney } from "../context/JourneyContext";
 
 const STORAGE_KEY = "abhaya_assessment_form";
 
@@ -20,6 +21,7 @@ const formatINR = (val) =>
   }).format(Math.round(Number(val) || 0));
 
 export default function CoverageResultsPage() {
+  const { calculationResult } = useJourney();
   const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
 
   const form = useMemo(() => {
@@ -31,12 +33,12 @@ export default function CoverageResultsPage() {
     }
   }, []);
 
-  // Safely parse raw string inputs (blank stays 0 only for math)
+  // Safely parse raw string inputs (blank stays 0 only for fallback preview)
   const age = Number(form.age) || 30;
   const dependants = Number(form.dependants) || 0;
   const annualIncome = Number(form.annualIncome) || 0;
   const monthlyExpenses = Number(form.monthlyExpenses) || 0;
-  const existingCover = Number(form.existingCover) || 0;
+  const existingCover = calculationResult?.existingLifeCover ?? (Number(form.existingCover) || 0);
   const outstandingLoans = Number(form.outstandingLoans) || 0;
   const usableSavings = Number(form.usableSavings) || 0;
   const goals = Array.isArray(form.goals) ? form.goals : [];
@@ -45,19 +47,17 @@ export default function CoverageResultsPage() {
     0
   );
 
-  // HLV Approach (Present Value of remaining earning years at ~10x-15x income proxy)
+  // Prefer official Member C engine outputs when evaluated
   const remainingYears = Math.max(5, 60 - age);
-  const hlvCover = Math.round(annualIncome * Math.min(remainingYears, 15));
+  const hlvCover = calculationResult?.hlvCover ?? Math.round(annualIncome * Math.min(remainingYears, 15));
 
-  // Needs Approach (Expenses + Loans + Future Goals - Usable Savings)
   const annualExpenses = monthlyExpenses * 12;
   const expenseProtection = annualExpenses * Math.min(remainingYears, 12);
   const totalNeedsRaw = expenseProtection + outstandingLoans + totalGoalsAmount;
-  const needsCover = Math.max(0, totalNeedsRaw - usableSavings);
+  const needsCover = calculationResult?.needsCover ?? Math.max(0, totalNeedsRaw - usableSavings);
 
-  // Use the higher of HLV and Needs Approach as recommended target cover
-  const requiredCover = Math.max(hlvCover, needsCover);
-  const protectionGap = Math.max(0, requiredCover - existingCover);
+  const requiredCover = calculationResult?.recommendedRequiredCover ?? Math.max(hlvCover, needsCover);
+  const protectionGap = calculationResult?.protectionGap ?? Math.max(0, requiredCover - existingCover);
 
   // Dynamic Percentages (never hardcoded, zero-safe)
   const denom = Math.max(1, requiredCover);

@@ -19,17 +19,25 @@
 }
 
 .pp-assistant-header {
-  padding: 1rem 1.15rem;
+  padding: 0.85rem 1rem;
   background: #9B111E;
   color: #ffffff;
   border-bottom: 1px solid rgb(253 186 116 / 0.35);
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
 .pp-assistant-brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pp-assistant-brand h2,
+.pp-assistant-brand .pp-eyebrow {
+  white-space: nowrap;
 }
 
 .pp-assistant-avatar {
@@ -94,9 +102,28 @@
 
 .pp-assistant-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   flex-shrink: 0;
+}
+
+.pp-lang-select {
+  cursor: pointer;
+  border: 1px solid rgb(253 186 116 / 0.55);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.16);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.3rem 0.55rem;
+  outline: none;
+}
+
+.pp-lang-select option {
+  background: #ffffff;
+  color: #2A0A0E;
 }
 
 .pp-assistant .pp-icon-button {
@@ -150,6 +177,62 @@
 
 .pp-message p:last-child {
   margin-bottom: 0;
+}
+
+.pp-message-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pp-message-blocks p {
+  margin: 0;
+}
+
+.pp-chat-list {
+  margin: 0.15rem 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pp-table-wrap {
+  overflow-x: auto;
+  margin: 0.25rem 0;
+  border: 1px solid rgb(253 186 116 / 0.7);
+  border-radius: 0.65rem;
+  background: #FFF9F2;
+}
+
+.pp-chat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+  text-align: left;
+}
+
+.pp-chat-table th {
+  background: #FFE6C7;
+  color: #9B111E;
+  font-weight: 800;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid rgb(253 186 116 / 0.7);
+}
+
+.pp-chat-table td {
+  padding: 0.4rem 0.55rem;
+  border-top: 1px solid rgb(253 186 116 / 0.4);
+  vertical-align: top;
+}
+
+.pp-inline-actions {
+  margin-top: 0.65rem;
+}
+
+.pp-inline-actions .pp-primary-btn {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.76rem;
 }
 
 .pp-message-assistant {

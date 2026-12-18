@@ -1,6 +1,7 @@
 import { answerFromEvidence, isSimpleClosing, isSimpleGreeting } from '../ai/answerEngine.js';
 import { officialKnowledgeBase } from '../ai/knowledgeBase.js';
 import { sanitizeCalculationContext } from '../ai/retriever.js';
+import { normalizeApiBaseUrl } from './apiClient.js';
 
 const MAX_CHAT_MESSAGE_LENGTH = 1000;
 
@@ -9,6 +10,9 @@ async function askPlanChatbot({
   selectedProductId = null,
   calculationContext = null,
   explanationMode,
+  history = [],
+  assessmentSummary = null,
+  language = 'en',
 }) {
   const trimmed = String(message ?? '').trim();
   if (!trimmed || trimmed.length > MAX_CHAT_MESSAGE_LENGTH) {
@@ -21,6 +25,7 @@ async function askPlanChatbot({
   const safeExplanationMode = ['beginner', 'experienced'].includes(explanationMode)
     ? explanationMode
     : undefined;
+  const safeHistory = Array.isArray(history) ? history.slice(-12) : [];
 
   const fallback = (notice) => ({
     ...answerFromEvidence({
@@ -29,14 +34,18 @@ async function askPlanChatbot({
       calculationContext: safeCalculationContext,
       explanationMode: safeExplanationMode,
       knowledgeBase: officialKnowledgeBase,
+      history: safeHistory,
+      language,
     }),
     mode: 'grounded-fallback',
     ...(notice ? { notice } : {}),
   });
 
-  if (isSimpleGreeting(trimmed) || isSimpleClosing(trimmed)) return fallback();
+  if (safeHistory.length === 0 && (isSimpleGreeting(trimmed) || isSimpleClosing(trimmed))) {
+    return fallback();
+  }
 
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
+  const baseUrl = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
 
   try {
     const response = await fetch(`${baseUrl.replace(/\/$/, '')}/ai/chat`, {
@@ -47,6 +56,9 @@ async function askPlanChatbot({
         selectedProductId: safeSelectedProductId,
         calculationContext: safeCalculationContext,
         explanationMode: safeExplanationMode,
+        history: safeHistory,
+        language,
+        ...(assessmentSummary ? { assessmentSummary } : {}),
       }),
     });
     if (!response.ok) throw new Error(`Assistant API returned HTTP ${response.status}.`);

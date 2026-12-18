@@ -1,5 +1,14 @@
 import { findNamedProducts, retrieveEvidence, sanitizeCalculationContext } from './retriever.js';
 import { buildPlanChatSystemInstruction, buildPlanChatUserPrompt } from './promptTemplates/planChatPrompt.js';
+import { resolveConversationContext } from './conversationAgent.js';
+import {
+  detectLanguageFromText,
+  expandMultilingualSearchTerms,
+  getLanguageMeta,
+  getLocalizedCopy,
+  getLocalizedGlossaryExplanation,
+  isPureLanguageSwitchRequest,
+} from './languages.js';
 
 const CLAIMS_OUTCOME_PATTERN = /\b(will\s+(?:my|the)\s+claim|is\s+my\s+claim|claim\s+(?:be\s+)?(?:approved|accepted|paid|settled|rejected)|(?:guarantee|guaranteed)\s+(?:a\s+)?claim|will\s+(?:the\s+)?insurer\s+pay)\b/i;
 const PREMIUM_PATTERN = /\b(?:premium\s+(?:amount|cost|quote|rate)|how\s+much\s+(?:is|will|do)\s+(?:a|the)?\s*premium|(?:monthly|annual|modal|total|base)\s+premium|what(?:'s| is)\s+(?:my|the|a)?\s*(?:total|base|monthly|annual|modal)?\s*premium|my\s+(?:total|base|monthly|annual|modal)?\s*premium|what\s+premium\s+will\s+i\s+pay)\b/i;
@@ -22,8 +31,8 @@ const PRODUCT_CATEGORY_PATTERNS = [
 ];
 const COMPARISON_PATTERN = /\b(compare|comparison|difference\s+between|versus|vs\.?)\b/i;
 const NUMBER_PATTERN = /\b\d[\d,]*(?:\.\d+)?\s*(?:%|years?|months?)?|₹\s*\d[\d,]*(?:\.\d+)?/gi;
-const GREETING_PATTERN = /^(?:hi|hello|hey|good morning|good afternoon|good evening)[!. ,]*$/i;
-const CLOSING_PATTERN = /^(?:thanks|thank you|thankyou|thx|ok|okay|got it|cool|bye|goodbye)[!. ,]*$/i;
+const GREETING_PATTERN = /^(?:hi|hello|hey|good morning|good afternoon|good evening|namaste|namaskaram|vanakkam|నమస్కారం|నమస్తే|హాయ్|హలో|नमस्ते|प्रणाम|हेलो|हाय|வணக்கம்|ನಮಸ್ಕಾರ|नमस्कार|নমস্কার)[!. ,]*$/i;
+const CLOSING_PATTERN = /^(?:thanks|thank you|thankyou|thx|ok|okay|got it|cool|bye|goodbye|dhanyavaad|dhanyawad|dhanyavadalu|ధన్యవాదాలు|సరే|థాంక్స్|धन्यवाद|शुक्रिया|ठीक है|ठीक|नன்றி|ಧನ್ಯವಾದ|ধন্যবাদ)[!. ,]*$/i;
 
 export function isSimpleGreeting(message) {
   return GREETING_PATTERN.test(String(message ?? '').trim());
@@ -35,9 +44,13 @@ export function isSimpleClosing(message) {
 
 function stripMarkup(value) {
   return String(value ?? '')
+    .replace(/\r\n/g, '\n')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/\s+/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -49,7 +62,7 @@ function conciseText(value, maxLength = 280) {
   return `${firstSentence.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
-function fallbackAnswer(evidence, explanationMode, question = '') {
+function fallbackAnswer(evidence, explanationMode, question = '', language = 'en') {
   if (evidence[0].kind === 'catalogue') {
     return `The sample catalogue has ${evidence.length} plans:\n${evidence.map((fact) => {
       const [name, detail = ''] = fact.text.split(': ');
@@ -62,6 +75,8 @@ function fallbackAnswer(evidence, explanationMode, question = '') {
   const first = facts[0];
   if (first.kind === 'glossary') {
     const firstTerm = stripMarkup(first.term ?? '').toLowerCase();
+    const localizedGlossary = language !== 'en' ? getLocalizedGlossaryExplanation(firstTerm, language) : null;
+    if (localizedGlossary) return localizedGlossary;
     if (facts.length > 1 && firstTerm !== 'premium'
       && (COMPARISON_PATTERN.test(question) || !first.score || ((facts[1]?.score ?? 0) >= first.score - 2))) {
       return facts.map((fact) => {
@@ -97,17 +112,36 @@ function fallbackAnswer(evidence, explanationMode, question = '') {
   if (first.kind === 'product') {
     const uniqueSources = [...new Set(evidence.slice(0, 8).map((fact) => fact.source))];
     if (uniqueSources.length > 1) {
+      const grouped = new Map();
+      for (const fact of evidence.slice(0, 8)) {
+        const planName = fact.productName ?? fact.source.match(/:\s*(.+)$/)?.[1] ?? 'Plan';
+        const [, label = 'Detail', detail = ''] = fact.text.match(/^([^:]+):\s*(.*)$/) ?? [];
+        if (!grouped.has(planName)) grouped.set(planName, {});
+        grouped.get(planName)[label] = conciseText(detail, 140).replace(/\|/g, '/');
+      }
+      if (COMPARISON_PATTERN.test(question) && grouped.size >= 2) {
+        const tableHeader = '| Sample Plan | Key Highlights |';
+        const tableDivider = '| --- | --- |';
+        const tableRows = [...grouped.entries()].map(([planName, fields]) => {
+          const highlights = Object.entries(fields)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('; ')
+            .replace(/\|/g, '/');
+          return `| ${planName} | ${highlights} |`;
+        });
+        return `Here is a side-by-side comparison from the sample product details:\n${[tableHeader, tableDivider, ...tableRows].join('\n')}`;
+      }
       return evidence.slice(0, 8).map((fact) => {
         const planName = fact.productName ?? fact.source.match(/:\s*(.+)$/)?.[1] ?? 'Plan';
         const [, label = 'Plan detail', detail = ''] = fact.text.match(/^([^:]+):\s*(.*)$/) ?? [];
-        return `${planName} — ${label}: ${conciseText(detail, 200)}`;
+        return `• ${planName} — ${label}: ${conciseText(detail, 200)}`;
       }).join('\n');
     }
     const productName = first.source.match(/:\s*(.+)$/)?.[1];
     const productFacts = facts.map((fact) => {
       if (fact.kind !== 'product') return conciseText(fact.text, 420);
       const [, label = 'Plan detail', detail = ''] = fact.text.match(/^([^:]+):\s*(.*)$/) ?? [];
-      return `${label}: ${conciseText(detail, 260)}`;
+      return `• ${label}: ${conciseText(detail, 260)}`;
     });
     return `${productName ? `For ${productName} (fictional sample plan):\n` : ''}${productFacts.join('\n')}`;
   }
@@ -130,26 +164,65 @@ export function answerFromEvidence({
   explanationMode,
   knowledgeBase,
   evidenceIds,
+  history = [],
+  language = 'en',
 }) {
-  const question = String(message ?? '').trim();
-  if (!question) {
+  const rawQuestion = String(message ?? '').trim();
+  if (!rawQuestion) {
     return {
       answer: 'Ask about a catalogue product, a glossary term, or a provided coverage calculation.',
       citations: [],
     };
   }
 
-  if (isSimpleGreeting(question)) {
+  const detected = detectLanguageFromText(rawQuestion, language);
+  const activeLang = detected.code;
+  const copy = getLocalizedCopy(activeLang);
+
+  if (isPureLanguageSwitchRequest(rawQuestion)) {
     return {
-      answer: 'Hi! I can help explain the sample insurance plans, common terms, and your coverage results. What would you like to know?',
+      answer: copy.switchNotice,
       citations: [],
+      language: activeLang,
     };
   }
 
-  if (isSimpleClosing(question)) {
+  const convo = resolveConversationContext({
+    message: rawQuestion,
+    selectedProductId,
+    history,
+    knowledgeBase,
+    language: activeLang,
+  });
+  if (convo.handled) {
     return {
-      answer: 'You’re welcome! Let me know if you have any questions about the sample plans, insurance terms, or your coverage results.',
+      answer: convo.answer,
+      citations: convo.citations ?? [],
+      language: activeLang,
+    };
+  }
+
+  const expandedQuestion = expandMultilingualSearchTerms(convo.effectiveMessage ?? rawQuestion);
+  const question = expandedQuestion;
+  const resolvedProductId = convo.inferredProductId ?? selectedProductId ?? null;
+
+  if (isSimpleGreeting(rawQuestion)) {
+    return {
+      answer: activeLang === 'en'
+        ? 'Hi! I can help explain the sample insurance plans, common terms, and your coverage results. What would you like to know?'
+        : copy.greeting,
       citations: [],
+      language: activeLang,
+    };
+  }
+
+  if (isSimpleClosing(rawQuestion)) {
+    return {
+      answer: activeLang === 'en'
+        ? 'You’re welcome! Let me know if you have any questions about the sample plans, insurance terms, or your coverage results.'
+        : copy.closing,
+      citations: [],
+      language: activeLang,
     };
   }
 
@@ -208,7 +281,7 @@ export function answerFromEvidence({
     };
   }
 
-  const context = sanitizeCalculationContext(calculationContext, selectedProductId);
+  const context = sanitizeCalculationContext(calculationContext, resolvedProductId);
   const hasProvidedPremium = context?.premiumSource === 'premium_rates.csv' && (
     (typeof context.premium === 'number' && Number.isFinite(context.premium))
     || (typeof context.annualPremium === 'number' && Number.isFinite(context.annualPremium))
@@ -244,7 +317,7 @@ export function answerFromEvidence({
     if (RATE_TABLE_PATTERN.test(question)) {
       const rateEvidence = retrieveEvidence({
         question,
-        selectedProductId,
+        selectedProductId: resolvedProductId,
         calculationContext,
         knowledgeBase,
       }).filter((fact) => fact.source === 'Sample data: premium_rates.csv');
@@ -291,8 +364,8 @@ export function answerFromEvidence({
   }
 
   const productContext = Boolean(namedProductInQuestion)
-    || (selectedProductId
-      ? knowledgeBase?.products?.some((product) => product.product_id === selectedProductId)
+    || (resolvedProductId
+      ? knowledgeBase?.products?.some((product) => product.product_id === resolvedProductId)
       : false);
   const asksForSpecificPlan = /\b(?:this|that|the)\s+(?:plan|policy|product)\b/i.test(question)
     && /\b(cover|benefit|feature|term|eligib|exclusion|premium|detail|payout)\b/i.test(question);
@@ -327,7 +400,7 @@ export function answerFromEvidence({
 
   const retrieved = retrieveEvidence({
     question,
-    selectedProductId,
+    selectedProductId: resolvedProductId,
     calculationContext: context,
     knowledgeBase,
   });
@@ -349,14 +422,14 @@ export function answerFromEvidence({
     const productEvidence = evidence.filter((fact) => fact.kind === 'product');
     if (productEvidence.length) {
       return {
-        answer: fallbackAnswer(productEvidence, explanationMode, question),
+        answer: fallbackAnswer(productEvidence, explanationMode, question, activeLang),
         citations: [...new Set(productEvidence.slice(0, 5).map((fact) => fact.source))],
       };
     }
   }
 
   return {
-    answer: fallbackAnswer(evidence, explanationMode, question),
+    answer: fallbackAnswer(evidence, explanationMode, question, activeLang),
     citations: [...new Set(evidence.slice(0, 5).map((item) => item.source))],
   };
 }
@@ -369,7 +442,15 @@ export function createPlanChatService({
   knowledgeBase,
   onProviderError = () => {},
 } = {}) {
-  async function requestGemini({ modelName, message, candidates, explanationMode }) {
+  async function requestGemini({
+    modelName,
+    message,
+    candidates,
+    explanationMode,
+    history,
+    assessmentSummary,
+    targetLanguage = 'English',
+  }) {
     const response = await fetchImpl(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
       {
@@ -378,7 +459,7 @@ export function createPlanChatService({
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: buildPlanChatSystemInstruction(explanationMode),
+              text: buildPlanChatSystemInstruction(explanationMode, targetLanguage),
             }],
           },
           contents: [{
@@ -388,12 +469,15 @@ export function createPlanChatService({
                 question: message,
                 candidates,
                 explanationMode,
+                history,
+                assessmentSummary,
+                targetLanguage,
               }),
             }],
           }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
         }),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(7000),
       },
     );
     if (!response.ok) {
@@ -416,33 +500,75 @@ export function createPlanChatService({
       const explanationMode = ['beginner', 'experienced'].includes(input?.explanationMode)
         ? input.explanationMode
         : undefined;
-      const base = {
+      const detectedLang = detectLanguageFromText(message, input?.language ?? 'en');
+      const activeLang = detectedLang.code;
+      const langMeta = getLanguageMeta(activeLang);
+      const copy = getLocalizedCopy(activeLang);
+      const history = Array.isArray(input?.history) ? input.history.slice(-12) : [];
+
+      if (isPureLanguageSwitchRequest(message)) {
+        return {
+          answer: copy.switchNotice,
+          citations: [],
+          mode: 'grounded-fallback',
+          language: activeLang,
+        };
+      }
+
+      const convo = resolveConversationContext({
         message,
         selectedProductId: input.selectedProductId ?? null,
-        calculationContext: sanitizeCalculationContext(input.calculationContext, input.selectedProductId ?? null),
+        history,
+        knowledgeBase,
+        language: activeLang,
+      });
+      if (convo.handled) {
+        return {
+          answer: convo.answer,
+          citations: convo.citations ?? [],
+          mode: 'grounded-fallback',
+          language: activeLang,
+        };
+      }
+
+      const resolvedProductId = convo.inferredProductId ?? input.selectedProductId ?? null;
+      const searchQuestion = expandMultilingualSearchTerms(convo.effectiveMessage ?? message);
+      const base = {
+        message: searchQuestion,
+        selectedProductId: resolvedProductId,
+        calculationContext: sanitizeCalculationContext(input.calculationContext, resolvedProductId),
         explanationMode,
         knowledgeBase,
+        history,
+        language: activeLang,
       };
       const fallback = answerFromEvidence(base);
       const fallbackResponse = (notice) => ({
         ...fallback,
         mode: 'grounded-fallback',
+        language: activeLang,
         ...(notice ? { notice } : {}),
       });
 
       if (isSimpleGreeting(message)) {
         return {
-          answer: 'Hi! I can help explain the sample insurance plans, common terms, and your coverage results. What would you like to know?',
+          answer: activeLang === 'en'
+            ? 'Hi! I can help explain the sample insurance plans, common terms, and your coverage results. What would you like to know?'
+            : copy.greeting,
           citations: [],
           mode: 'grounded-fallback',
+          language: activeLang,
         };
       }
 
       if (isSimpleClosing(message)) {
         return {
-          answer: 'You’re welcome! Let me know if you have any questions about the sample plans, insurance terms, or your coverage results.',
+          answer: activeLang === 'en'
+            ? 'You’re welcome! Let me know if you have any questions about the sample plans, insurance terms, or your coverage results.'
+            : copy.closing,
           citations: [],
           mode: 'grounded-fallback',
+          language: activeLang,
         };
       }
 
@@ -451,7 +577,7 @@ export function createPlanChatService({
       }
 
       const candidates = retrieveEvidence({
-        question: message,
+        question: searchQuestion,
         selectedProductId: base.selectedProductId,
         calculationContext: base.calculationContext,
         knowledgeBase: base.knowledgeBase,
@@ -472,6 +598,9 @@ export function createPlanChatService({
             message,
             candidates,
             explanationMode,
+            history,
+            assessmentSummary: input?.assessmentSummary ?? null,
+            targetLanguage: langMeta.geminiName,
           });
           const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
           const generated = JSON.parse(text);
@@ -481,7 +610,7 @@ export function createPlanChatService({
             : [];
           const selectedEvidence = candidates.filter((item) => selectedIds.includes(item.id));
           const answer = typeof generated?.answer === 'string' ? stripMarkup(generated.answer) : '';
-          if (!answer || answer.length > 900 || selectedIds.length === 0
+          if (!answer || answer.length > 1800 || selectedIds.length === 0
             || hasUnsupportedNumbers(answer, selectedEvidence)) {
             return fallbackResponse();
           }
@@ -490,6 +619,7 @@ export function createPlanChatService({
             answer,
             citations: [...new Set(selectedEvidence.map((item) => item.source))],
             mode: 'gemini-grounded',
+            language: activeLang,
           };
         } catch (error) {
           lastError = error;

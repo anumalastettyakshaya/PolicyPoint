@@ -1,0 +1,37 @@
+﻿{
+  "appTitle": "PolicyPoint",
+  "language": "भाषा",
+  "nav": {
+    "tagline": "जीवन बीमा स्पष्टता",
+    "howItWorks": "यह कैसे काम करता है",
+    "features": "विशेषताएँ",
+    "whyUs": "AbhayaBhima क्यों",
+    "plans": "प्लान्स",
+    "getPlan": "प्लान चुनें",
+    "advisorBooking": "सलाहकार बुकिंग",
+    "claimStressTest": "क्लेम स्ट्रेस टेस्ट",
+    "logout": "लॉगआउट",
+    "login": "लॉगिन",
+    "signup": "साइन अप"
+  },
+  "claimStressTest": {
+    "title": "क्लेम स्ट्रेस टेस्ट",
+    "uploadPrompt": "अपनी पॉलिसी PDF या इमेज अपलोड करें",
+    "runCheck": "क्लेम विवरण सत्यापित करें",
+    "allMatch": "सभी विवरण आपके पॉलिसी दस्तावेज़ से मेल खाते हैं!",
+    "noneMatch": "दर्ज किए गए कोई भी विवरण अपलोड किए गए दस्तावेज़ से मेल नहीं खाते।",
+    "partialMismatch": "कुछ विवरण मेल नहीं खाते: {{fields}}।",
+    "manualReview": "असत्यापित फ़ील्ड के लिए मैन्युअल दस्तावेज़ समीक्षा आवश्यक है।"
+  },
+  "profile": {
+    "title": "प्रोटेक्शन पासपोर्ट",
+    "save": "विवरण सहेजें",
+    "fullName": "पूरा नाम",
+    "email": "ईमेल",
+    "dob": "जन्म तिथि",
+    "gender": "लिंग",
+    "phone": "फ़ोन",
+    "cityCountry": "शहर / देश",
+    "residency": "निवास स्थिति"
+  }
+}

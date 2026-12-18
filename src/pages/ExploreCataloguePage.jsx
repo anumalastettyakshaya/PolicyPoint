@@ -57,18 +57,14 @@ export default function ExploreCataloguePage() {
         <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md sm:flex-row sm:items-center">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
-              <ShieldCheck className="h-3.5 w-3.5" /> Official Dataset Catalogue
             </span>
-            <h1 className="mt-3 text-3xl font-extrabold">Explore Life Insurance Plans</h1>
-            <p className="mt-1 text-sm text-abhaya-cream/90">
-              Clear, beginner-friendly details for every plan directly from the official database.
-            </p>
+            <h1 className="mt-3 text-3xl font-extrabold">Explore Available Life Insurance Plans</h1>
           </div>
           <Link
             to="/assess"
             className="inline-flex shrink-0 items-center gap-2 rounded-full bg-abhaya-orange px-6 py-3 text-sm font-bold text-white shadow transition hover:bg-white hover:text-abhaya-maroon"
           >
-            <Sparkles className="h-4 w-4" /> Get a Plan (Personalize)
+            <Sparkles className="h-4 w-4" /> Get a Plan
           </Link>
         </div>
 
@@ -104,7 +100,7 @@ export default function ExploreCataloguePage() {
         {/* States */}
         {loading ? (
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm font-semibold text-abhaya-ink/70">
-            Loading official plans from Supabase...
+            Loading official plans...
           </div>
         ) : errorMsg ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
@@ -188,7 +184,7 @@ export default function ExploreCataloguePage() {
                     to={`/plans/${id}`}
                     className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
                   >
-                    Personalize & See Full Details <ArrowRight className="h-4 w-4" />
+                    See Details <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               );
