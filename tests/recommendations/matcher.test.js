@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runAssessment, customers, explore, sliderConfig, validateProfile, normalizeProfile, fromFlat } from '../../src/engine/index.js';
+import { runAssessment, customers, explore, sliderConfig, validateProfile, normalizeProfile, fromFlat, quoteNonLinked } from '../../src/engine/index.js';
 import { makeProfile } from '../helpers.js';
 
 test('all 200 organiser profiles validate and run end to end without errors', () => {
@@ -38,6 +38,32 @@ test('a customer who cannot afford any plan gets an explanation, not a forced re
   const r = runAssessment(customers.find(c => c.profile_id === 'CUS-ZUS7K80J'));
   assert.equal(r.products.shortlist.length, 0);
   assert.ok(r.products.message); assert.ok(r.products.ineligible.every(i => i.reasons.length));
+  assert.ok(r.products.budget_fallback);
+  assert.ok(r.products.budget_fallback.monthly_premium > r.products.monthly_budget);
+  assert.match(r.products.budget_fallback.reason, /cheapest eligible plan starts at/);
+});
+test('partial protection gaps report the cover affordable within the current budget', () => {
+  const r = runAssessment(customers.find(c => c.profile_id === 'CUS-06ISGGSQ'));
+  assert.equal(r.products.gap_closure.gap, 23000000);
+  assert.equal(r.products.gap_closure.best_plan_cover, 7400000);
+  assert.equal(r.products.gap_closure.covered_pct, 32);
+});
+test('full-gap monthly budget is quoted from the same official term-plan rates', () => {
+  const r = runAssessment(customers.find(c => c.profile_id === 'CUS-06ISGGSQ'));
+  const plan = r.products.recommended_basket.protection;
+  const gap = r.products.gap_closure.gap;
+  const quote = quoteNonLinked({
+    productId: plan.product_id,
+    age: plan.quote.inputs.age,
+    gender: plan.quote.inputs.gender,
+    smoker: plan.quote.inputs.smoker_status,
+    sumAssured: gap,
+    termYears: plan.policy_term_years,
+    paymentOption: plan.payment_option,
+    mode: plan.mode,
+  });
+  assert.equal(quote.available, true);
+  assert.equal(r.products.gap_closure.budget_needed_monthly, quote.monthly_equivalent);
 });
 test('already well covered customer: gap is 0 and no extra term cover is pushed', () => {
   const r = runAssessment(customers.find(c => c.profile_id === 'CUS-JHRKPEN9'));

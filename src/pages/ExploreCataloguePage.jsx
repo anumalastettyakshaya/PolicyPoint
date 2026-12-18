@@ -1,4 +1,4 @@
-﻿import PlanName from "../components/PlanName";
+import PlanName from "../components/PlanName";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
@@ -165,7 +165,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <Users className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Entry Age:</strong> {minAge ?? "â€”"} to {maxAge ?? "â€”"} yrs
+                            <strong>Entry Age:</strong> {minAge ?? "—"} to {maxAge ?? "—"} yrs
                           </span>
                         </p>
                       )}
@@ -173,7 +173,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <Calendar className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Policy Term:</strong> {minTenure ?? "â€”"} to {maxTenure ?? "â€”"} yrs
+                            <strong>Policy Term:</strong> {minTenure ?? "—"} to {maxTenure ?? "—"} yrs
                           </span>
                         </p>
                       )}
@@ -181,7 +181,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <IndianRupee className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Cover Range:</strong> {formatINR(minSA)} â€“ {formatINR(maxSA)}
+                            <strong>Cover Range:</strong> {formatINR(minSA)} – {formatINR(maxSA)}
                           </span>
                         </p>
                       )}

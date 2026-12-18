@@ -13,9 +13,78 @@ import {
   GraduationCap,
   PiggyBank,
 } from "lucide-react";
-import { useJourney } from "../context/JourneyContext";
+import { evaluateWeb } from "../engine/webAdapter";
+import { assumptionDefaults } from "../engine/data";
+import { useTranslation } from "react-i18next";
 
 const STORAGE_KEY = "abhaya_assessment_form";
+const ASSUMPTION_FIELDS = [
+  {
+    key: "general_inflation_pct_pa",
+    label: "generalInflation",
+    hint: "generalInflationHint",
+    min: 0,
+    max: 20,
+    step: 0.1,
+    unit: "%",
+  },
+  {
+    key: "education_inflation_pct_pa",
+    label: "educationInflation",
+    hint: "educationInflationHint",
+    min: 0,
+    max: 30,
+    step: 0.1,
+    unit: "%",
+  },
+  {
+    key: "post_tax_return_on_payout_pct_pa",
+    label: "discountRate",
+    hint: "discountRateHint",
+    min: 0,
+    max: 15,
+    step: 0.1,
+    unit: "%",
+  },
+  {
+    key: "retirement_age",
+    label: "retirementAge",
+    hint: "retirementAgeHint",
+    min: 18,
+    max: 100,
+    step: 1,
+    unit: "years",
+    integer: true,
+  },
+  {
+    key: "default_income_growth_pct_pa",
+    label: "incomeGrowth",
+    hint: "incomeGrowthHint",
+    min: 0,
+    max: 20,
+    step: 0.1,
+    unit: "%",
+  },
+  {
+    key: "self_consumption_share_of_income_pct",
+    label: "selfSpendShare",
+    hint: "selfSpendShareHint",
+    min: 0,
+    max: 100,
+    step: 1,
+    unit: "%",
+  },
+  {
+    key: "emergency_fund_months",
+    label: "emergencyMonths",
+    hint: "emergencyMonthsHint",
+    min: 0,
+    max: 60,
+    step: 1,
+    unit: "months",
+    integer: true,
+  },
+];
 
 const formatINR = (val) =>
   new Intl.NumberFormat("en-IN", {
@@ -26,8 +95,13 @@ const formatINR = (val) =>
 
 export default function CoverageResultsPage() {
   const navigate = useNavigate();
-  const { calculationResult } = useJourney();
+  const { t } = useTranslation();
   const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
+  const [assumptions, setAssumptions] = useState(() =>
+    Object.fromEntries(
+      ASSUMPTION_FIELDS.map(({ key }) => [key, assumptionDefaults[key]]),
+    ),
+  );
 
   const form = useMemo(() => {
     try {
@@ -38,31 +112,36 @@ export default function CoverageResultsPage() {
     }
   }, []);
 
-  // Safely parse raw string inputs (blank stays 0 only for fallback preview)
-  const age = Number(form.age) || 30;
-  const dependants = Number(form.dependants) || 0;
-  const annualIncome = Number(form.annualIncome) || 0;
-  const monthlyExpenses = Number(form.monthlyExpenses) || 0;
-  const existingCover = calculationResult?.existingLifeCover ?? (Number(form.existingCover) || 0);
-  const outstandingLoans = Number(form.outstandingLoans) || 0;
-  const usableSavings = Number(form.usableSavings) || 0;
-  const goals = Array.isArray(form.goals) ? form.goals : [];
-  const totalGoalsAmount = goals.reduce(
-    (sum, g) => sum + (Number(g.estimatedAmount) || 0),
-    0
+  const invalidAssumptions = ASSUMPTION_FIELDS.filter(({ key, min, max, integer }) => {
+    const value = Number(assumptions[key]);
+    return (
+      assumptions[key] === "" ||
+      !Number.isFinite(value) ||
+      value < min ||
+      value > max ||
+      (integer && !Number.isInteger(value))
+    );
+  });
+  const assumptionsValid = invalidAssumptions.length === 0;
+  const evaluation = useMemo(
+    () => (assumptionsValid ? evaluateWeb(form, { assumptions }) : null),
+    [form, assumptions, assumptionsValid],
   );
+  const calculation = evaluation?.valid ? evaluation.calculation : null;
 
-  // Prefer official Member C engine outputs when evaluated
-  const remainingYears = Math.max(5, 60 - age);
-  const hlvCover = calculationResult?.hlvCover ?? Math.round(annualIncome * Math.min(remainingYears, 15));
-
-  const annualExpenses = monthlyExpenses * 12;
-  const expenseProtection = annualExpenses * Math.min(remainingYears, 12);
-  const totalNeedsRaw = expenseProtection + outstandingLoans + totalGoalsAmount;
-  const needsCover = calculationResult?.needsCover ?? Math.max(0, totalNeedsRaw - usableSavings);
-
-  const requiredCover = calculationResult?.recommendedRequiredCover ?? Math.max(hlvCover, needsCover);
-  const protectionGap = calculationResult?.protectionGap ?? Math.max(0, requiredCover - existingCover);
+  const age = Number(form.age) || 0;
+  const dependants = Number(form.dependants ?? form.dependantsCount) || 0;
+  const existingCover = calculation?.existingLifeCover ?? 0;
+  const needsBreakdown = calculation?.needsBreakdown ?? [];
+  const amountFor = (key) => needsBreakdown.find((item) => item.key === key)?.amount ?? 0;
+  const expenseProtection = amountFor("living_expenses");
+  const outstandingLoans = amountFor("liabilities");
+  const totalGoalsAmount = amountFor("goals");
+  const usableSavings = calculation?.usableAssets ?? 0;
+  const hlvCover = calculation?.hlvCover ?? 0;
+  const needsCover = calculation?.needsCover ?? 0;
+  const requiredCover = calculation?.recommendedRequiredCover ?? 0;
+  const protectionGap = calculation?.protectionGap ?? 0;
 
   // Dynamic Percentages (never hardcoded, zero-safe)
   const denom = Math.max(1, requiredCover);
@@ -72,13 +151,15 @@ export default function CoverageResultsPage() {
   const hlvPctOfMax = Math.min(100, Math.round((hlvCover / denom) * 100));
   const needsPctOfMax = Math.min(100, Math.round((needsCover / denom) * 100));
 
-  const needsDenom = Math.max(1, totalNeedsRaw);
+  const needsDenom = Math.max(
+    1,
+    expenseProtection + outstandingLoans + totalGoalsAmount,
+  );
   const expPct = Math.round((expenseProtection / needsDenom) * 100);
   const loanPct = Math.round((outstandingLoans / needsDenom) * 100);
   const goalPct = Math.round((totalGoalsAmount / needsDenom) * 100);
   const savingsPct = Math.min(100, Math.round((usableSavings / needsDenom) * 100));
-
-  const hasData = annualIncome > 0 || monthlyExpenses > 0 || outstandingLoans > 0;
+  const hasCalculation = Boolean(calculation);
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
@@ -105,16 +186,117 @@ export default function CoverageResultsPage() {
           </p>
         </div>
 
-        {!hasData && (
-          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
-            <strong>No financial details entered yet.</strong> Go back to{" "}
+        <details className="mt-6 rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
+          <summary className="cursor-pointer text-base font-extrabold text-abhaya-maroon">
+            {t("coverage.assumptions.title")}
+          </summary>
+          <p className="mt-2 text-xs text-abhaya-ink/70">
+            {t("coverage.assumptions.description")}
+          </p>
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() =>
+                setAssumptions(
+                  Object.fromEntries(
+                    ASSUMPTION_FIELDS.map(({ key }) => [
+                      key,
+                      assumptionDefaults[key],
+                    ]),
+                  ),
+                )
+              }
+              className="rounded-full border border-abhaya-maroon px-4 py-2 text-xs font-bold text-abhaya-maroon hover:bg-abhaya-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+            >
+              {t("coverage.assumptions.reset")}
+            </button>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {ASSUMPTION_FIELDS.map((field) => {
+              const inputId = `assumption-${field.key}`;
+              const hasError = invalidAssumptions.some(
+                (invalid) => invalid.key === field.key,
+              );
+              return (
+                <div key={field.key}>
+                  <label
+                    htmlFor={inputId}
+                    className="block text-sm font-bold text-abhaya-maroon"
+                  >
+                    {t(`coverage.assumptions.fields.${field.label}`)}
+                  </label>
+                  <input
+                    id={inputId}
+                    type="number"
+                    min={field.min}
+                    max={field.max}
+                    step={field.step}
+                    value={assumptions[field.key]}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      setAssumptions((previous) => ({
+                        ...previous,
+                        [field.key]: raw === "" ? "" : Number(raw),
+                      }));
+                    }}
+                    aria-label={t(`coverage.assumptions.fields.${field.label}`)}
+                    aria-describedby={`${inputId}-default ${inputId}-hint${hasError ? ` ${inputId}-error` : ""}`}
+                    aria-invalid={hasError}
+                    className="mt-1 w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3 py-2 text-sm text-abhaya-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+                  />
+                  <p
+                    id={`${inputId}-default`}
+                    className="mt-1 text-[11px] text-abhaya-ink/65"
+                  >
+                    {t("coverage.assumptions.defaultValue", {
+                      value: assumptionDefaults[field.key],
+                      unit: field.unit,
+                    })}
+                  </p>
+                  <p
+                    id={`${inputId}-hint`}
+                    className="text-[11px] text-abhaya-ink/65"
+                  >
+                    {t(`coverage.assumptions.fields.${field.hint}`)}
+                  </p>
+                  {hasError && (
+                    <p
+                      id={`${inputId}-error`}
+                      role="alert"
+                      className="mt-1 text-xs font-semibold text-red-700"
+                    >
+                      {t("coverage.assumptions.rangeError", {
+                        min: field.min,
+                        max: field.max,
+                        unit: field.unit,
+                      })}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </details>
+
+        {!assumptionsValid && (
+          <div
+            role="alert"
+            className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700"
+          >
+            {t("coverage.assumptions.invalidMessage")}
+          </div>
+        )}
+        {assumptionsValid && !hasCalculation && (
+          <div className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+            <strong>{t("coverage.assumptions.profileIncomplete")}</strong>{" "}
             <Link to="/assess" className="font-bold underline">
-              Edit My Details
-            </Link>{" "}
-            and enter your income, expenses, or loans to see live calculations.
+              {t("coverage.assumptions.editDetails")}
+            </Link>
           </div>
         )}
 
+        {hasCalculation && (
+          <>
         {/* Mode Toggle */}
         <div className="mt-8 mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex w-fit max-w-full items-center gap-1 rounded-2xl border border-abhaya-peach bg-white p-1.5 shadow-sm">
@@ -313,9 +495,9 @@ export default function CoverageResultsPage() {
                 </thead>
                 <tbody className="divide-y divide-abhaya-cream text-abhaya-ink/85">
                   <tr>
-                    <td className="px-5 py-3 font-bold">Human Life Value (HLV)</td>
-                    <td className="px-5 py-3 text-xs text-abhaya-ink/65">
-                      Income × {Math.min(remainingYears, 15)} yrs (7% discount)
+                    <td className="px-5 py-3.5 font-bold">Human Life Value (HLV)</td>
+                    <td className="px-5 py-3.5 text-xs text-abhaya-ink/65">
+                      {evaluation.calculation.explanations?.hlv?.[1]}
                     </td>
                     <td className="px-5 py-3 text-right font-semibold">{formatINR(hlvCover)}</td>
                     <td className="px-5 py-3 text-right font-mono text-xs">{hlvPctOfMax}%</td>
@@ -407,6 +589,8 @@ export default function CoverageResultsPage() {
             Suggested Plans <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -130,7 +130,9 @@ export default function AssessmentPage() {
                       value={form[key] ?? ""}
                       onChange={(e) => handleChange(key, e.target.value)}
                       placeholder={placeholder}
-                      className={`notranslate w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none ${
+                      aria-label={label.replace(" *", "")}
+                      aria-invalid={validationErrors.some((err) => err.field === key)}
+                      className={`notranslate w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon ${
                         validationErrors.some((err) => err.field === key)
                           ? "border-red-500 bg-red-50/40 focus:border-red-600"
                           : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
@@ -148,7 +150,9 @@ export default function AssessmentPage() {
                     name="gender"
                     value={form.gender ?? ""}
                     onChange={(e) => handleChange("gender", e.target.value)}
-                    className={`notranslate w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink focus:outline-none ${
+                    aria-label="Gender"
+                    aria-invalid={validationErrors.some((err) => err.field === "gender")}
+                    className={`notranslate w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon ${
                       validationErrors.some((err) => err.field === "gender")
                         ? "border-red-500 bg-red-50/40 focus:border-red-600"
                         : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
@@ -169,7 +173,8 @@ export default function AssessmentPage() {
                     name="paymentFrequency"
                     value={form.paymentFrequency ?? "Annual"}
                     onChange={(e) => handleChange("paymentFrequency", e.target.value)}
-                    className="notranslate w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none"
+                    aria-label="Payment Frequency"
+                    className="notranslate w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
                   >
                     <option value="Annual">Annual</option>
                     <option value="Half-Yearly">Half-Yearly</option>
@@ -187,7 +192,9 @@ export default function AssessmentPage() {
                     name="isSmoker"
                     value={!form.isSmokerConfirmed ? "" : form.isSmoker ? "smoker" : "non_smoker"}
                     onChange={(e) => handleChange("isSmoker", e.target.value)}
-                    className={`notranslate w-full rounded-xl border bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none ${
+                    aria-label="Tobacco or smoker status"
+                    aria-invalid={validationErrors.some((err) => err.field === "isSmokerConfirmed")}
+                    className={`notranslate w-full rounded-xl border bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon ${
                       validationErrors.some((err) => err.field === "isSmokerConfirmed")
                         ? "border-red-500 bg-red-50/40"
                         : "border-abhaya-peach"
@@ -233,41 +240,47 @@ export default function AssessmentPage() {
                 {form.goals.map((goal, idx) => (
                   <div key={idx} className="grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
                     <div className="sm:col-span-5">
-                      <label className="mb-1 block text-[11px] font-bold text-abhaya-maroon sm:hidden">
+                      <label htmlFor={`goal-${idx}-name`} className="mb-1 block text-[11px] font-bold text-abhaya-maroon sm:hidden">
                         Goal Name
                       </label>
                       <input
+                        id={`goal-${idx}-name`}
                         type="text"
                         value={goal.name}
                         onChange={(e) => handleGoalChange(idx, "name", e.target.value)}
                         placeholder="e.g. Child's College Education"
-                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
+                        aria-label={`Goal ${idx + 1} name`}
+                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
                       />
                     </div>
                     <div className="sm:col-span-3">
-                      <label className="mb-1 block text-[11px] font-bold text-abhaya-maroon sm:hidden">
+                      <label htmlFor={`goal-${idx}-year`} className="mb-1 block text-[11px] font-bold text-abhaya-maroon sm:hidden">
                         Target Year
                       </label>
                       <input
+                        id={`goal-${idx}-year`}
                         type="text"
                         inputMode="numeric"
                         value={goal.targetYear}
                         onChange={(e) => handleGoalChange(idx, "targetYear", e.target.value)}
                         placeholder="e.g. 2036"
-                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
+                        aria-label={`Goal ${idx + 1} target year`}
+                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
                       />
                     </div>
                     <div className="sm:col-span-3">
-                      <label className="mb-1 block text-[11px] font-bold text-abhaya-maroon sm:hidden">
+                      <label htmlFor={`goal-${idx}-cost`} className="mb-1 block text-[11px] font-bold text-abhaya-maroon sm:hidden">
                         Estimated Cost (₹)
                       </label>
                       <input
+                        id={`goal-${idx}-cost`}
                         type="text"
                         inputMode="numeric"
                         value={goal.estimatedAmount}
                         onChange={(e) => handleGoalChange(idx, "estimatedAmount", e.target.value)}
                         placeholder="e.g. 2000000"
-                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
+                        aria-label={`Goal ${idx + 1} estimated cost`}
+                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
                       />
                     </div>
                     <div className="flex justify-end sm:col-span-1 sm:justify-center">

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/layout/Navbar";
 import PlanChatbotDrawer from "./components/chatbot/PlanChatbotDrawer";
@@ -14,6 +14,19 @@ import LifeEventsSimulatorPage from "./pages/LifeEventsSimulatorPage";
 import ClaimsTrustTestPage from "./pages/ClaimsTrustTestPage";
 import { ProtectionPassportModal } from "./components/profile/ProtectionPassportModal";
 import { supabase } from "./lib/supabaseClient.js";
+import { apiRequest } from "./services/apiClient";
+import { useTranslation } from "react-i18next";
+
+let apiHealthProbe = null;
+
+function checkApiHealth() {
+  if (!apiHealthProbe) {
+    apiHealthProbe = apiRequest("/health").finally(() => {
+      apiHealthProbe = null;
+    });
+  }
+  return apiHealthProbe;
+}
 
 function buildPassportFromStorage() {
   let user = {};
@@ -70,6 +83,22 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [passport, setPassport] = useState(buildPassportFromStorage);
   const [isPassportOpen, setIsPassportOpen] = useState(false);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    let active = true;
+    checkApiHealth()
+      .then(() => {
+        if (active) setApiUnavailable(false);
+      })
+      .catch(() => {
+        if (active) setApiUnavailable(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleOpenPassport = () => {
     setPassport(buildPassportFromStorage());
@@ -150,6 +179,14 @@ export default function App() {
         onOpenPassport={handleOpenPassport}
       />
       <main className="w-full">
+        {apiUnavailable && (
+          <div
+            role="status"
+            className="mx-auto my-3 max-w-7xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950 sm:mx-6 lg:mx-auto"
+          >
+            {t("app.apiUnavailable")}
+          </div>
+        )}
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />

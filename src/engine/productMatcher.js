@@ -147,11 +147,271 @@ function buildCard(product, ctx, role, pick, { target, budget, extra, protection
   };
 }
 
+function minimumPremiumFallback(ctx) {
+  const { profile, A } = ctx;
+  const candidates = [];
+
+  for (const product of products) {
+    if (basicEligibility(profile, product).length) continue;
+    if (
+      product.variant === 'child_endowment_with_premium_waiver' &&
+      !profile.derived.childAges.some(age => age >= product.extra_rules.child_age_min && age <= product.extra_rules.child_age_max)
+    ) continue;
+
+    const capacity = coverCapacity(profile, product);
+    if (isUlip(product)) {
+      const annualPremium = product.min_annual_premium_inr;
+      const multiples = saMultiples(product, profile.age)
+        .filter(multiple => annualPremium * multiple <= capacity.max_new_cover)
+        .sort((a, b) => a - b);
+      if (!multiples.length) continue;
+
+      for (const option of product.premium_payment_options.split(';').filter(o => o !== 'single' || ctx.allowSinglePay)) {
+        for (const term of ulipTerms(product, profile.age).filter(t => paymentRuleOk(product, option, t))) {
+          const quote = quoteUlip({
+            productId: product.product_id,
+            age: profile.age,
+            gender: profile.gender,
+            smoker: profile.derived.smoker,
+            annualPremium,
+            saMultiple: multiples[0],
+            termYears: term,
+            paymentOption: option,
+            mode: ctx.mode,
+            fundId: defaultFundId(product.product_id, profile.preferences.risk_appetite),
+            riskAppetite: profile.preferences.risk_appetite,
+          });
+          if (quote.available && quote.monthly_equivalent != null) {
+            candidates.push({ product, quote, term, option });
+          }
+        }
+      }
+      continue;
+    }
+
+    if (capacity.max_new_cover < product.min_sum_assured_inr) continue;
+    for (const option of optionsFor(product, profile, ctx)) {
+      const terms = availableTerms(
+        product.product_id,
+        option,
+        profile.age,
+        profile.gender,
+        profile.derived.smoker,
+      );
+      for (const term of terms) {
+        const quote = quoteNonLinked({
+          productId: product.product_id,
+          age: profile.age,
+          gender: profile.gender,
+          smoker: profile.derived.smoker,
+          sumAssured: product.min_sum_assured_inr,
+          termYears: term,
+          paymentOption: option,
+          mode: ctx.mode,
+        });
+        if (quote.available && quote.monthly_equivalent != null) {
+          candidates.push({ product, quote, term, option });
+        }
+      }
+    }
+  }
+
+  candidates.sort((a, b) =>
+    a.quote.monthly_equivalent - b.quote.monthly_equivalent ||
+    a.term - b.term ||
+    a.product.product_name.localeCompare(b.product.product_name),
+  );
+  const cheapest = candidates[0];
+  if (!cheapest) return null;
+
+  const reason = `Your budget is ${inr(ctx.budgetTotal)}; the cheapest eligible plan starts at ${inr(cheapest.quote.monthly_equivalent)}/month.`;
+  return {
+    product_id: cheapest.product.product_id,
+    product_name: cheapest.product.product_name,
+    product_type: cheapest.product.product_type,
+    min_sum_assured: cheapest.quote.sum_assured,
+    policy_term_years: cheapest.term,
+    payment_option: cheapest.option,
+    monthly_premium: cheapest.quote.monthly_equivalent,
+    quote: cheapest.quote,
+    reason,
+  };
+}
+
+function roundedCover(product, amount) {
+  const steps = Math.ceil((amount - product.min_sum_assured_inr) / product.sum_assured_step_inr);
+  return Math.max(product.min_sum_assured_inr, product.min_sum_assured_inr + steps * product.sum_assured_step_inr);
+}
+
+function longerTermOption(ctx, primary) {
+  if (!primary || primary.monthly_premium == null) return null;
+  const product = getProduct(primary.product_id);
+  const capacity = coverCapacity(ctx.profile, product);
+  const capSa = Math.min(ctx.gap, product.max_sum_assured_inr, capacity.max_new_cover);
+  const terms = availableTerms(
+    product.product_id,
+    primary.payment_option,
+    ctx.profile.age,
+    ctx.profile.gender,
+    ctx.profile.derived.smoker,
+  ).filter(term => term > primary.policy_term_years);
+  let best = null;
+
+  for (const term of terms) {
+    const sumAssured = maxAffordableSum({
+      productId: product.product_id,
+      age: ctx.profile.age,
+      gender: ctx.profile.gender,
+      smoker: ctx.profile.derived.smoker,
+      termYears: term,
+      paymentOption: primary.payment_option,
+      mode: ctx.mode,
+      budgetMonthly: ctx.budgetTotal,
+      capSa,
+    });
+    if (sumAssured == null || sumAssured <= primary.sum_assured) continue;
+
+    const quote = quoteNonLinked({
+      productId: product.product_id,
+      age: ctx.profile.age,
+      gender: ctx.profile.gender,
+      smoker: ctx.profile.derived.smoker,
+      sumAssured,
+      termYears: term,
+      paymentOption: primary.payment_option,
+      mode: ctx.mode,
+    });
+    if (!quote.available || quote.monthly_equivalent > ctx.budgetTotal) continue;
+    if (!best || sumAssured > best.cover) {
+      best = {
+        product_id: product.product_id,
+        product_name: product.product_name,
+        policy_term_years: term,
+        previous_cover: primary.sum_assured,
+        cover: sumAssured,
+        monthly_premium: quote.monthly_equivalent,
+        quote,
+      };
+    }
+  }
+  return best;
+}
+
+function stackingOption(ctx, primary) {
+  if (!primary || primary.monthly_premium == null) return null;
+  const firstProduct = getProduct(primary.product_id);
+  if (
+    primary.sum_assured < firstProduct.max_sum_assured_inr ||
+    primary.sum_assured >= ctx.gap
+  ) return null;
+
+  const remainingGap = ctx.gap - primary.sum_assured;
+  let best = null;
+  for (const product of products.filter(isTerm)) {
+    if (product.product_id === firstProduct.product_id) continue;
+    if (basicEligibility(ctx.profile, product).length) continue;
+    const capacity = coverCapacity(ctx.profile, product, {
+      total: primary.sum_assured,
+      nonTerm: 0,
+    });
+    const secondCover = roundedCover(product, remainingGap);
+    if (
+      secondCover > product.max_sum_assured_inr ||
+      secondCover > capacity.max_new_cover
+    ) continue;
+
+    for (const option of optionsFor(product, ctx.profile, ctx)) {
+      const terms = availableTerms(
+        product.product_id,
+        option,
+        ctx.profile.age,
+        ctx.profile.gender,
+        ctx.profile.derived.smoker,
+      );
+      for (const term of terms) {
+        const quote = quoteNonLinked({
+          productId: product.product_id,
+          age: ctx.profile.age,
+          gender: ctx.profile.gender,
+          smoker: ctx.profile.derived.smoker,
+          sumAssured: secondCover,
+          termYears: term,
+          paymentOption: option,
+          mode: ctx.mode,
+        });
+        if (!quote.available || quote.monthly_equivalent == null) continue;
+        const combinedCover = primary.sum_assured + secondCover;
+        const candidate = {
+          first_plan_id: firstProduct.product_id,
+          first_plan_name: firstProduct.product_name,
+          first_plan_cover: primary.sum_assured,
+          second_plan_id: product.product_id,
+          second_plan_name: product.product_name,
+          second_plan_cover: secondCover,
+          combined_cover: combinedCover,
+          gap_remaining: Math.max(0, ctx.gap - combinedCover),
+          monthly_premium: round2(primary.monthly_premium + quote.monthly_equivalent),
+          within_budget: primary.monthly_premium + quote.monthly_equivalent <= ctx.budgetTotal,
+        };
+        if (
+          !best ||
+          Number(candidate.gap_remaining > 0) < Number(best.gap_remaining > 0) ||
+          (candidate.gap_remaining === best.gap_remaining && candidate.monthly_premium < best.monthly_premium)
+        ) best = candidate;
+      }
+    }
+  }
+  return best;
+}
+
+function gapClosure(ctx, primary) {
+  const bestPlanCover = primary?.sum_assured ?? 0;
+  const coveredPct = ctx.gap > 0
+    ? Math.round((Math.min(ctx.gap, bestPlanCover) / ctx.gap) * 100)
+    : 100;
+  let budgetNeededMonthly = null;
+
+  if (primary && ctx.gap > 0) {
+    const product = getProduct(primary.product_id);
+    const capacity = coverCapacity(ctx.profile, product);
+    const sumAssured = roundedCover(product, ctx.gap);
+    if (
+      sumAssured <= product.max_sum_assured_inr &&
+      sumAssured <= capacity.max_new_cover
+    ) {
+      const quote = quoteNonLinked({
+        productId: product.product_id,
+        age: ctx.profile.age,
+        gender: ctx.profile.gender,
+        smoker: ctx.profile.derived.smoker,
+        sumAssured,
+        termYears: primary.policy_term_years,
+        paymentOption: primary.payment_option,
+        mode: ctx.mode,
+      });
+      if (quote.available) budgetNeededMonthly = quote.monthly_equivalent;
+    }
+  }
+
+  return {
+    gap: ctx.gap,
+    best_plan_cover: bestPlanCover,
+    covered_pct: coveredPct,
+    best_plan_product_id: primary?.product_id ?? null,
+    best_plan_name: primary?.product_name ?? null,
+    best_plan_term_years: primary?.policy_term_years ?? null,
+    budget_needed_monthly: budgetNeededMonthly,
+    longer_term_option: longerTermOption(ctx, primary),
+    stacking_option: stackingOption(ctx, primary),
+  };
+}
+
 /** Main entry. calc = result of calculators (needs .protection_gap). */
 export function matchProducts(profile, calc, opts = {}) {
   const A = resolveAssumptions(opts.assumptions);
   const ctx = { profile, calc, A, gap: calc.protection_gap.additional_cover_required, mode: opts.mode ?? 'monthly', allowSinglePay: !!opts.allowSinglePay };
   const budgetTotal = opts.budgetMonthly ?? profile.preferences.monthly_premium_budget_inr;
+  ctx.budgetTotal = budgetTotal;
   const ineligible = [], cards = [];
   const gap = ctx.gap;
 
@@ -213,10 +473,16 @@ export function matchProducts(profile, calc, opts = {}) {
   const byType = {};
   for (const c of cards) byType[c.product_type] ??= c;
   const secondary = cards.filter(c => c.role === 'savings_goal')[0] ?? null;
+  const fallback = cards.length ? null : minimumPremiumFallback(ctx);
+  const closure = gapClosure(ctx, primary);
   return {
     target_cover: gap, monthly_budget: budgetTotal, mode: ctx.mode,
     shortlist: cards.slice(0, limit), all_eligible: cards, by_type: byType, ineligible,
     recommended_basket: { protection: primary, goal_or_savings: secondary && leftover > 0 ? secondary : null, budget_used_monthly: round2((primary?.monthly_premium ?? 0) + (secondary?.monthly_premium ?? 0)) },
-    message: cards.length ? null : 'No product in the Saffron Life catalogue fits this profile and budget. See the reasons for each product below.',
+    gap_closure: closure,
+    budget_fallback: fallback,
+    message: cards.length
+      ? null
+      : fallback?.reason ?? 'No eligible product is available for this profile under the current cover and rate-table rules.',
   };
 }

@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { evaluateWeb } from "../engine/webAdapter";
+import GapClosurePanel from "../components/GapClosurePanel";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,8 +26,10 @@ const formatINR = (val) => {
 };
 
 export default function RecommendationsPage() {
-  const navigate = useNavigate();
   const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
+  const [budgetOverride, setBudgetOverride] = useState(null);
+  const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const form = useMemo(() => {
     try {
@@ -35,18 +39,25 @@ export default function RecommendationsPage() {
       return {};
     }
   }, []);
+  const initialBudget = Number(form.affordableMonthlyPremium) || 0;
+  const monthlyBudget = budgetOverride ?? initialBudget;
 
   // Run Member C's official deterministic recommendation engine
   const engineResult = useMemo(() => {
     try {
-      return evaluateWeb(form);
+      return evaluateWeb(form, { budgetMonthly: monthlyBudget });
     } catch (err) {
       return { valid: false, error: err.message };
     }
-  }, [form]);
+  }, [form, monthlyBudget]);
 
   const rankedPlans = engineResult?.valid ? engineResult.recommendations || [] : [];
   const notRecommended = engineResult?.valid ? engineResult.notRecommended || [] : [];
+  const budgetMax = Math.max(
+    monthlyBudget,
+    engineResult?.gapClosure?.budget_needed_monthly ?? 0,
+    engineResult?.budgetFallback?.monthly_premium ?? 0,
+  );
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
@@ -69,6 +80,37 @@ export default function RecommendationsPage() {
             Scored deterministically out of 100 (Protection Fit + Budget Fit + Purpose Fit + Tenure Fit).
           </p>
         </div>
+
+        {engineResult?.valid && budgetMax > 0 && (
+          <div className="mt-6 rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
+            <label
+              htmlFor="recommendation-budget"
+              className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-abhaya-maroon"
+            >
+              <span>{t("recommendations.gapClosure.budgetControl")}</span>
+              <span>{formatINR(monthlyBudget)}</span>
+            </label>
+            <input
+              id="recommendation-budget"
+              type="range"
+              min={0}
+              max={budgetMax}
+              step={100}
+              value={monthlyBudget}
+              onChange={(event) => setBudgetOverride(Number(event.target.value))}
+              aria-label={t("recommendations.gapClosure.budgetControl")}
+              className="mt-3 w-full accent-[#E9792F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+            />
+          </div>
+        )}
+
+        {engineResult?.valid && (
+          <GapClosurePanel
+            gapClosure={engineResult.gapClosure}
+            budgetFallback={engineResult.budgetFallback}
+            budget={monthlyBudget}
+          />
+        )}
 
         {/* If form is incomplete / engine says invalid */}
         {!engineResult?.valid && (
@@ -125,7 +167,12 @@ export default function RecommendationsPage() {
         {/* BEGINNER VIEW: Vertical Match Score Bar Graph + Explained Cards */}
         {engineResult?.valid && rankedPlans.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
-            {engineResult.message || "No eligible plans matched your profile and budget."}
+            <h2 className="text-lg font-extrabold text-abhaya-maroon">
+              {t("recommendations.gapClosure.emptyTitle")}
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl">
+              {t("recommendations.gapClosure.emptyBody")}
+            </p>
           </div>
         ) : engineResult?.valid && mode === "beginner" ? (
           <div className="space-y-8">

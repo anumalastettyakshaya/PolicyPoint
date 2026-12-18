@@ -1,8 +1,11 @@
-﻿import PlanName from "../components/PlanName";
-import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
+import PlanName from "../components/PlanName";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
-import { catalogue } from "../engine/webAdapter";
+import { catalogue, evaluateWeb } from "../engine/webAdapter";
+import { engineAdapter } from "../services/engineServiceAdapter";
+import GapClosurePanel from "../components/GapClosurePanel";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ArrowRight,
@@ -44,13 +47,159 @@ const formatINR = (val) => {
   }).format(Number(val));
 };
 
+const formatSignedINR = (value) =>
+  `${value > 0 ? "+" : value < 0 ? "-" : ""}${formatINR(Math.abs(value))}`;
+
 export default function PlanDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { productId } = useParams();
+  const { t } = useTranslation();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedEvents, setSelectedEvents] = useState([]);
+  const [assessmentForm] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("abhaya_assessment_form")) || {};
+    } catch {
+      return {};
+    }
+  });
+  const [budgetOverride, setBudgetOverride] = useState(null);
+  const [termOverride, setTermOverride] = useState(null);
+  const [coverOverride, setCoverOverride] = useState(null);
+  const [quoteRecord, setQuoteRecord] = useState(null);
+  const [quoteLoadingKey, setQuoteLoadingKey] = useState(null);
+  const previousQuote = useRef(null);
+
+  const currentBudget =
+    budgetOverride ?? (Number(assessmentForm.affordableMonthlyPremium) || 0);
+  const currentTerm =
+    termOverride ?? (Number(assessmentForm.desiredTenure) || null);
+  const liveAssessment = useMemo(
+    () => ({
+      ...assessmentForm,
+      affordableMonthlyPremium: currentBudget,
+      desiredTenure: currentTerm ?? assessmentForm.desiredTenure,
+    }),
+    [assessmentForm, currentBudget, currentTerm],
+  );
+  const liveEvaluation = useMemo(
+    () => evaluateWeb(liveAssessment),
+    [liveAssessment],
+  );
+  const liveRecommendation = liveEvaluation?.valid
+    ? liveEvaluation.recommendations.find(
+        (recommendation) => String(recommendation.productId) === String(productId),
+      )
+    : null;
+  const minCover = Number(
+    liveRecommendation?.minSumAssured ?? plan?.minSumAssured,
+  ) || 0;
+  const maxCover = Math.max(
+    minCover,
+    Number(liveRecommendation?.maxSumAssured ?? plan?.maxSumAssured) || minCover,
+  );
+  const coverStep =
+    Number(liveRecommendation?.sumAssuredStep ?? plan?.sumAssuredStep) || 100000;
+  const minTerm = Number(liveRecommendation?.minTenure ?? plan?.minTenure);
+  const maxTerm = Number(liveRecommendation?.maxTenure ?? plan?.maxTenure);
+  const currentTermValue =
+    termOverride ??
+    liveRecommendation?.recommendedTenure ??
+    (Number.isFinite(minTerm) ? minTerm : null);
+  const currentCover = Math.min(
+    maxCover,
+    Math.max(
+      minCover,
+      coverOverride ??
+        liveRecommendation?.recommendedSumAssured ??
+        Number(plan?.minSumAssured) ??
+        0,
+    ),
+  );
+  const budgetMax = Math.max(
+    currentBudget,
+    liveEvaluation?.gapClosure?.budget_needed_monthly ?? 0,
+    liveEvaluation?.budgetFallback?.monthly_premium ?? 0,
+  );
+  const paymentFrequency = assessmentForm.paymentFrequency || "Monthly";
+  const quoteKey = JSON.stringify({
+    productId: plan?.productId,
+    sumAssured: currentCover,
+    tenure: currentTermValue,
+    paymentFrequency,
+    assessment: liveAssessment,
+  });
+
+  useEffect(() => {
+    if (!plan?.productId) return;
+    let active = true;
+    setQuoteLoadingKey(quoteKey);
+    const timer = setTimeout(async () => {
+      try {
+        const quote = await engineAdapter.recalculatePremium({
+          productId: plan.productId,
+          sumAssured: currentCover,
+          tenure: currentTermValue,
+          paymentFrequency,
+          riderIds: [],
+          age: Number(liveAssessment.age),
+          gender: liveAssessment.gender,
+          smoker: Boolean(liveAssessment.smoker),
+          assessment: liveAssessment,
+        });
+        if (active) {
+          const previous = previousQuote.current;
+          const change =
+            quote.available &&
+            previous &&
+            Number.isFinite(quote.monthlyEquivalent) &&
+            Number.isFinite(quote.totalPremiumsOverTerm) &&
+            Number.isFinite(previous.monthlyEquivalent) &&
+            Number.isFinite(previous.totalPremiumsOverTerm)
+              ? {
+                  monthly: quote.monthlyEquivalent - previous.monthlyEquivalent,
+                  total:
+                    quote.totalPremiumsOverTerm -
+                    previous.totalPremiumsOverTerm,
+                  years: Number(currentTermValue) - previous.tenure,
+                }
+              : null;
+          if (quote.available) {
+            previousQuote.current = {
+              monthlyEquivalent: quote.monthlyEquivalent,
+              totalPremiumsOverTerm: quote.totalPremiumsOverTerm,
+              tenure: Number(currentTermValue),
+            };
+          }
+          setQuoteRecord({ key: quoteKey, quote, change, error: null });
+        }
+      } catch (error) {
+        if (active) {
+          setQuoteRecord({
+            key: quoteKey,
+            quote: null,
+            change: null,
+            error: error.message,
+          });
+        }
+      } finally {
+        if (active) setQuoteLoadingKey(null);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    plan?.productId,
+    currentCover,
+    currentTermValue,
+    paymentFrequency,
+    liveAssessment,
+    quoteKey,
+  ]);
 
 
   useEffect(() => {
@@ -134,6 +283,13 @@ export default function PlanDetailPage() {
   const advisorSpecialisation =
     ADVISOR_SPECIALISATION_BY_PLAN_TYPE[planType] ||
     (planType.includes("term") ? "term_protection" : undefined);
+  const quoteIsCurrent = quoteRecord?.key === quoteKey;
+  const quoteLoading =
+    Boolean(plan?.productId) &&
+    (quoteLoadingKey === quoteKey || !quoteIsCurrent);
+  const currentQuote = quoteIsCurrent ? quoteRecord.quote : null;
+  const quoteError = quoteIsCurrent ? quoteRecord.error : null;
+  const quoteChange = quoteIsCurrent ? quoteRecord.change : null;
 
   if (loading) {
     return (
@@ -158,13 +314,13 @@ export default function PlanDetailPage() {
     );
   }
 
-  const maxCover = Math.max(baseCover, adjustedCover, 1);
+  const chartMaxCover = Math.max(baseCover, adjustedCover, 1);
   const diff = adjustedCover - baseCover;
-  const baseHeight = Math.max(12, Math.round((baseCover / maxCover) * 100));
-  const adjHeight = Math.max(12, Math.round((adjustedCover / maxCover) * 100));
   const planFilterParam = encodeURIComponent(
     plan.productType || plan.category || plan.productName || ""
   );
+  const baseHeight = Math.max(12, Math.round((baseCover / chartMaxCover) * 100));
+  const adjHeight = Math.max(12, Math.round((adjustedCover / chartMaxCover) * 100));
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
@@ -280,10 +436,10 @@ export default function PlanDetailPage() {
           <div className="flex items-end gap-2 sm:gap-4">
             {/* Y-Axis */}
             <div className="flex h-56 flex-col justify-between pb-1 text-right text-[11px] font-bold text-abhaya-ink/50">
-              <span>{formatLakhs(maxCover)}</span>
-              <span>{formatLakhs(maxCover * 0.75)}</span>
-              <span>{formatLakhs(maxCover * 0.5)}</span>
-              <span>{formatLakhs(maxCover * 0.25)}</span>
+              <span>{formatLakhs(chartMaxCover)}</span>
+              <span>{formatLakhs(chartMaxCover * 0.75)}</span>
+              <span>{formatLakhs(chartMaxCover * 0.5)}</span>
+              <span>{formatLakhs(chartMaxCover * 0.25)}</span>
               <span>₹0</span>
             </div>
 
@@ -339,6 +495,154 @@ export default function PlanDetailPage() {
             </div>
           </div>
         </div>
+
+        {liveEvaluation?.valid && liveEvaluation.gapClosure && (
+          <>
+            <section className="rounded-3xl border border-abhaya-peach/60 bg-white p-6 shadow-sm sm:p-8">
+              <h2 className="text-lg font-extrabold text-abhaya-maroon">
+                {t("recommendations.gapClosure.exploreTitle")}
+              </h2>
+              <p className="mt-1 text-xs text-abhaya-ink/70">
+                {t("recommendations.gapClosure.exploreHint")}
+              </p>
+              <div className="mt-5 grid gap-5 md:grid-cols-3">
+                {budgetMax > 0 && (
+                  <label className="block text-xs font-bold text-abhaya-maroon">
+                    <span className="flex items-center justify-between gap-2">
+                      {t("recommendations.gapClosure.budgetControl")}
+                      <span>{formatINR(currentBudget)}</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={budgetMax}
+                      step={100}
+                      value={currentBudget}
+                      onChange={(event) => setBudgetOverride(Number(event.target.value))}
+                      aria-label={t("recommendations.gapClosure.budgetControl")}
+                      className="mt-2 w-full accent-[#E9792F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+                    />
+                  </label>
+                )}
+                {Number.isFinite(minTerm) &&
+                  Number.isFinite(maxTerm) &&
+                  maxTerm > minTerm && (
+                    <label className="block text-xs font-bold text-abhaya-maroon">
+                      <span className="flex items-center justify-between gap-2">
+                        {t("recommendations.gapClosure.termControl")}
+                        <span>{currentTermValue} {t("recommendations.gapClosure.years")}</span>
+                      </span>
+                      <input
+                        type="range"
+                        min={minTerm}
+                        max={maxTerm}
+                        step={1}
+                        value={currentTermValue}
+                        onChange={(event) => setTermOverride(Number(event.target.value))}
+                        aria-label={t("recommendations.gapClosure.termControl")}
+                        className="mt-2 w-full accent-[#E9792F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+                      />
+                    </label>
+                  )}
+                {liveEvaluation.gapClosure.gap > 0 && maxCover > minCover && (
+                  <label className="block text-xs font-bold text-abhaya-maroon">
+                    <span className="flex items-center justify-between gap-2">
+                      {t("recommendations.gapClosure.coverControl")}
+                      <span>{formatINR(currentCover)}</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={minCover}
+                      max={maxCover}
+                      step={coverStep}
+                      value={currentCover}
+                      onChange={(event) => setCoverOverride(Number(event.target.value))}
+                      aria-label={t("recommendations.gapClosure.coverControl")}
+                      className="mt-2 w-full accent-[#E9792F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+                    />
+                  </label>
+                )}
+              </div>
+            </section>
+            <GapClosurePanel
+              gapClosure={liveEvaluation.gapClosure}
+              budgetFallback={liveEvaluation.budgetFallback}
+              progressCover={currentCover}
+              budget={currentBudget}
+            />
+            <section
+              className="mt-5 rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm"
+              aria-live="polite"
+            >
+              <h3 className="text-sm font-extrabold text-abhaya-maroon">
+                {t("recommendations.sliderPricing.title")}
+              </h3>
+              {quoteLoading ? (
+                <p className="mt-2 text-sm text-abhaya-ink/70">
+                  {t("recommendations.sliderPricing.loading")}
+                </p>
+              ) : quoteError ? (
+                <p role="alert" className="mt-2 text-sm text-red-700">
+                  {t("recommendations.sliderPricing.quoteError", {
+                    error: quoteError,
+                  })}
+                </p>
+              ) : currentQuote?.available === false ? (
+                <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                  <p className="font-bold">
+                    {t("recommendations.sliderPricing.unavailable")}
+                  </p>
+                  <p className="mt-1">
+                    {currentQuote.reason ||
+                      t("recommendations.sliderPricing.unavailableFallback")}
+                  </p>
+                </div>
+              ) : currentQuote?.available ? (
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm font-semibold text-emerald-700">
+                    {t("recommendations.sliderPricing.verified")}
+                  </p>
+                  <p className="text-sm text-abhaya-ink">
+                    {t("recommendations.sliderPricing.monthlyEquivalent")}:{" "}
+                    <strong>{formatINR(currentQuote.monthlyEquivalent)}</strong>
+                  </p>
+                  <p className="text-xs text-abhaya-ink/70">
+                    {t("recommendations.sliderPricing.totalPremium", {
+                      amount: formatINR(currentQuote.totalPremiumsOverTerm),
+                    })}
+                  </p>
+                  {quoteChange && (
+                    <p className="border-t border-abhaya-peach/60 pt-2 text-xs font-semibold text-abhaya-ink/80">
+                      {quoteChange.years !== 0
+                        ? t("recommendations.sliderPricing.tenureDelta", {
+                            years: `${quoteChange.years > 0 ? "+" : ""}${quoteChange.years}`,
+                            monthly: formatSignedINR(quoteChange.monthly),
+                            total: formatSignedINR(quoteChange.total),
+                          })
+                        : t("recommendations.sliderPricing.premiumDelta", {
+                            monthly: formatSignedINR(quoteChange.monthly),
+                            total: formatSignedINR(quoteChange.total),
+                          })}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 text-sm text-abhaya-ink/70">
+                  {t("recommendations.sliderPricing.adjustHint")}
+                </p>
+              )}
+              {liveEvaluation.gapClosure.gap > 0 &&
+                currentCover < liveEvaluation.gapClosure.gap && (
+                  <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+                    {t("recommendations.sliderPricing.belowNeedWarning", {
+                      cover: formatINR(currentCover),
+                      need: formatINR(liveEvaluation.gapClosure.gap),
+                    })}
+                  </p>
+                )}
+            </section>
+          </>
+        )}
 
         {/* Benefits & Exclusions */}
         <div className="grid gap-6 md:grid-cols-2">

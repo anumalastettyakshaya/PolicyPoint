@@ -1,4 +1,4 @@
-﻿# PolicyPlan Project Status Tracker (`docs/status.md`)
+# AbhayaBima Project Status Tracker (`docs/status.md`)
 
 | Feature / Deliverable | Owner | Status | Notes |
 | :--- | :--- | :--- | :--- |

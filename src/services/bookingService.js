@@ -1,24 +1,26 @@
-﻿import { supabase } from '../lib/supabaseClient.js';
+import { supabase } from '../lib/supabaseClient.js';
+import { apiRequest } from './apiClient.js';
 
 export const bookingService = {
   async createBooking({ advisorId, slotId, customerName, customerEmail, userId = null, consultationMode = null }) {
-    if (!supabase) throw new Error('Supabase client is not configured.');
-    const { data, error } = await supabase.rpc('book_advisor_slot', {
-      p_advisor_id: advisorId,
-      p_slot_id: slotId,
-      p_customer_name: customerName,
-      p_customer_email: customerEmail,
-      p_user_id: userId,
-      p_consultation_mode: consultationMode,
+    return apiRequest('/bookings', {
+      method: 'POST',
+      body: JSON.stringify({
+        advisorId,
+        slotId,
+        customerName,
+        customerEmail,
+        userId,
+        consultationMode,
+      }),
     });
+  },
 
-    if (error) {
-      if (error.message?.includes('SLOT_ALREADY_BOOKED')) {
-        throw new Error('This consultation slot was just booked by another user. Please pick a different slot.');
-      }
-      throw error;
-    }
-    return data;
+  async cancelBooking({ bookingReference, customerEmail }) {
+    return apiRequest('/bookings/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ bookingReference, customerEmail }),
+    });
   },
 
   async getUserBookings(userId) {

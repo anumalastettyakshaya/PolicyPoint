@@ -1,8 +1,22 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import { bookingService } from "../services/bookingService";
 import { useJourney } from "../context/JourneyContext";
-import { Calendar, CheckCircle2, Mail, UserCheck, Clock, Star, X, SlidersHorizontal, RefreshCw, XCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import {
+  Calendar,
+  CheckCircle2,
+  Mail,
+  UserCheck,
+  Clock,
+  Star,
+  X,
+  SlidersHorizontal,
+  RefreshCw,
+  XCircle,
+  Download,
+} from "lucide-react";
 
 const SPECIALISATION_LABELS = {
   term_protection: "Term Protection",
@@ -48,15 +62,88 @@ function formatList(val, fallback = "", humanize = false) {
   return (humanize ? items.map(humanizeToken) : items).join(", ");
 }
 
-function makeBookingId(email) {
-  const cleanPrefix =
-    (email || "guest")
-      .split("@")[0]
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .toUpperCase()
-      .slice(0, 10) || "USER";
-  const shortCode = Math.floor(1000 + Math.random() * 9000);
-  return `ABH-${cleanPrefix}-${shortCode}`;
+const LOCAL_TIME_ZONE = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+  } catch {
+    return "Asia/Kolkata";
+  }
+})();
+
+function listValues(value) {
+  if (Array.isArray(value)) return value.map(String).map((item) => item.trim()).filter(Boolean);
+  return String(value || "")
+    .split(/[;,/]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function advisorSpecialisations(advisor) {
+  return listValues(
+    advisor.specialisations ||
+      advisor.specialization ||
+      advisor.specialisation ||
+      advisor.speciality ||
+      advisor.specialty ||
+      advisor.expertise ||
+      advisor.focus_area,
+  );
+}
+
+function advisorModes(advisor) {
+  return listValues(
+    advisor.consultation_modes ||
+      advisor.consultationModes ||
+      advisor.mode ||
+      advisor.consultation_mode,
+  );
+}
+
+function readableValue(value) {
+  return String(value).replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function icsEscape(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function toIcsDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function downloadCalendarFile(booking) {
+  const start = toIcsDate(booking.slotStart);
+  const end = toIcsDate(booking.slotEnd);
+  if (!start || !end) return;
+
+  const stamp = toIcsDate(new Date().toISOString());
+  const contents = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//AbhayaBima//Advisor Consultation//EN",
+    "BEGIN:VEVENT",
+    `UID:${icsEscape(booking.bookingRef)}@abhayabima`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
+    `SUMMARY:${icsEscape(`Consultation with ${booking.advisorName}`)}`,
+    `DESCRIPTION:${icsEscape(`${booking.specialization}. ${booking.consultationMode}. Booking reference: ${booking.bookingRef}`)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([contents], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${booking.bookingRef || "advisor-consultation"}.ics`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function formatSlotLabel(slot) {
@@ -69,11 +156,13 @@ function formatSlotLabel(slot) {
     weekday: "short",
     month: "short",
     day: "numeric",
+    timeZone: LOCAL_TIME_ZONE,
   });
   const startTime = start.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
+    timeZone: LOCAL_TIME_ZONE,
   });
   const endTime =
     end && !Number.isNaN(end.getTime())
@@ -81,6 +170,7 @@ function formatSlotLabel(slot) {
           hour: "2-digit",
           minute: "2-digit",
           hour12: true,
+          timeZone: LOCAL_TIME_ZONE,
         })
       : "";
   return endTime ? `${datePart} • ${startTime} – ${endTime}` : `${datePart} • ${startTime}`;
@@ -111,6 +201,7 @@ function formatSlotDate(slot) {
     month: "long",
     day: "numeric",
     year: "numeric",
+    timeZone: LOCAL_TIME_ZONE,
   });
 }
 
@@ -123,6 +214,7 @@ function formatSlotTime(slot) {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
+    timeZone: LOCAL_TIME_ZONE,
   });
   const endTime =
     end && !Number.isNaN(end.getTime())
@@ -130,6 +222,7 @@ function formatSlotTime(slot) {
           hour: "2-digit",
           minute: "2-digit",
           hour12: true,
+          timeZone: LOCAL_TIME_ZONE,
         })
       : "";
   return endTime ? `${startTime} – ${endTime}` : startTime;
@@ -139,6 +232,7 @@ export default function AdvisorsBookingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const planFilter = (searchParams.get("plan") || "").trim();
   const { state: navigationState } = useLocation();
+  const { t } = useTranslation();
   const {
     activeAdvisorBooking,
     setActiveAdvisorBooking,
@@ -147,7 +241,6 @@ export default function AdvisorsBookingPage() {
   } = useJourney();
   const planSpecialisation = navigationState?.planSpecialisation;
   const planName = navigationState?.planName;
-
   const [advisors, setAdvisors] = useState([]);
   const [slotsByAdvisor, setSlotsByAdvisor] = useState({});
   const [selectedSlot, setSelectedSlot] = useState({});
@@ -161,7 +254,6 @@ export default function AdvisorsBookingPage() {
   const [langFilter, setLangFilter] = useState("");
   const [specFilter, setSpecFilter] = useState("");
   const [modeFilter, setModeFilter] = useState("");
-
   const storedUser = (() => {
     try {
       return JSON.parse(sessionStorage.getItem("abhaya_user")) || {};
@@ -169,55 +261,65 @@ export default function AdvisorsBookingPage() {
       return {};
     }
   })();
-
-  const userEmail = storedUser.email || "guest@abhayabima.in";
+  const [customerName, setCustomerName] = useState(storedUser.name || "");
+  const [customerEmail, setCustomerEmail] = useState(storedUser.email || "");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const bookingLock = useRef(false);
+  const releaseLock = useRef(false);
 
   async function loadAdvisors() {
     setLoading(true);
     setErrorMsg("");
-
-    const { data: advData, error: advErr } = await supabase
-      .from("advisors")
-      .select(
-        "advisor_id, advisor_name, languages, specialisations, consultation_modes, years_experience, rating, review_count, working_days, shift_start, shift_end, lunch_break, email"
-      );
-
-    if (advErr) {
-      setErrorMsg(advErr.message || "Failed to load advisors.");
+    if (!supabase) {
+      setAdvisors([]);
+      setSlotsByAdvisor({});
+      setErrorMsg(t("advisorsBooking.supabaseUnavailable"));
       setLoading(false);
       return;
     }
+    try {
+      const { data: advData, error: advErr } = await supabase
+        .from("advisors")
+        .select("*")
+        .order("rating", { ascending: false });
+      if (advErr) throw advErr;
 
-    const { data: slotData, error: slotErr } = await supabase
-      .from("advisor_slots")
-      .select("slot_id, advisor_id, slot_start, slot_end, status, locked_at, is_booked, booking_ref")
-      .order("slot_start", { ascending: true })
-      .limit(300);
+      const { data: slotData, error: slotErr } = await supabase
+        .from("advisor_slots")
+        .select("slot_id, advisor_id, slot_start, slot_end, status, locked_at")
+        .gt("slot_start", new Date().toISOString())
+        .eq("status", "available")
+        .order("slot_start", { ascending: true })
+        .limit(300);
+      if (slotErr) throw slotErr;
 
-    if (slotErr) {
-      setErrorMsg(slotErr.message || "Failed to load advisor slots.");
+      const grouped = {};
+      (slotData || []).forEach((slot) => {
+        const key = slot.advisor_id;
+        if (!grouped[key]) grouped[key] = [];
+        if (grouped[key].length < 6) {
+          const locallyBooked = bookedAdvisorSlots.includes(slot.slot_id);
+          grouped[key].push(
+            locallyBooked
+              ? { ...slot, status: "booked", is_booked: true }
+              : { ...slot, is_booked: false },
+          );
+        }
+      });
+
+      setAdvisors(advData || []);
+      setSlotsByAdvisor(grouped);
+    } catch (error) {
+      setErrorMsg(error.message || t("advisorsBooking.loadError"));
+      setLoading(false);
+      return;
     }
-
-    const grouped = {};
-    (slotData || []).forEach((s) => {
-      const key = s.advisor_id;
-      if (!grouped[key]) grouped[key] = [];
-      if (grouped[key].length < 6) {
-        const locallyBooked = bookedAdvisorSlots.includes(s.slot_id);
-        grouped[key].push(
-          locallyBooked ? { ...s, status: "booked", is_booked: true } : s,
-        );
-      }
-    });
-
-    setAdvisors(advData || []);
-    setSlotsByAdvisor(grouped);
     setLoading(false);
   }
 
   useEffect(() => {
     loadAdvisors();
-  }, [bookedAdvisorSlots]);
+  }, []);
 
   // Build dropdown options dynamically from the loaded advisors
   const filterOptions = useMemo(() => {
@@ -289,142 +391,176 @@ export default function AdvisorsBookingPage() {
   };
 
   const handleBook = async (advisor) => {
-    if (activeAdvisorBooking || bookingBusy) return;
+    if (activeAdvisorBooking || bookingLock.current) return;
     const advId = advisor.advisor_id || advisor.id;
     const slotId = selectedSlot[advId];
     const slot = (slotsByAdvisor[advId] || []).find((s) => s.slot_id === slotId);
-    if (!slot || bookedAdvisorSlots.includes(slotId)) return;
-
-    setBookingBusy(true);
-    setErrorMsg("");
-
-    const bookingRef = makeBookingId(userEmail);
-
-    const { data, error: updateErr } = await supabase
-      .from("advisor_slots")
-      .update({
-        status: "booked",
-        is_booked: true,
-        booking_ref: bookingRef,
-        locked_at: new Date().toISOString(),
-      })
-      .eq("slot_id", slotId)
-      .eq("is_booked", false)
-      .select("slot_id")
-      .maybeSingle();
-
-    if (updateErr || !data) {
-      setErrorMsg(
-        updateErr
-          ? `Could not save booking to database (${updateErr.message}). Check that Supabase RLS allows UPDATE on advisor_slots.`
-          : "This consultation slot is no longer available. Please choose another slot.",
-      );
-      setBookingBusy(false);
+    const slotStart = Date.parse(slot?.slot_start);
+    if (
+      !slot ||
+      bookedAdvisorSlots.includes(slotId) ||
+      !Number.isFinite(slotStart) ||
+      slotStart <= Date.now()
+    ) {
+      setErrorMsg(t("advisorsBooking.slotUnavailable"));
       return;
     }
 
-    setSlotsByAdvisor((prev) => ({
-      ...prev,
-      [advId]: (prev[advId] || []).map((s) =>
-        s.slot_id === slotId
-          ? {
-              ...s,
-              status: "booked",
-              is_booked: true,
-              booking_ref: bookingRef,
-            }
-          : s
-      ),
-    }));
+    const errors = {};
+    const normalizedName = customerName.trim();
+    const normalizedEmail = customerEmail.trim();
+    if (normalizedName.length < 2) {
+      errors.name = t("advisorsBooking.nameError");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      errors.email = t("advisorsBooking.emailError");
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
-    setBookedAdvisorSlots((prev) => Array.from(new Set([...prev, slotId])));
-    setSelectedSlot((prev) => ({ ...prev, [advId]: null }));
-    setActiveAdvisorBooking({
-      advisorId: advId,
-      advisorName: advisor.name || advisor.advisor_name || "Advisor",
-      specialization:
-        advisor.specialization ||
-        advisor.specialisation ||
-        advisor.speciality ||
-        advisor.specialty ||
-        advisor.expertise ||
-        advisor.focus_area ||
-        "Life Insurance Specialist",
-      email: advisor.email || advisor.contact_email || "support@abhayabima.in",
-      userEmail,
-      slotId,
-      date: formatSlotDate(slot),
-      time: formatSlotTime(slot),
-      bookingRef,
-    });
-    setRescheduling(false);
-    setBookingBusy(false);
+    bookingLock.current = true;
+    setBookingBusy(true);
+    setErrorMsg("");
+    try {
+      const modes = advisorModes(advisor);
+      const consultationMode =
+        modeFilter && modes.some((mode) => mode.toLowerCase() === modeFilter.toLowerCase())
+          ? modes.find((mode) => mode.toLowerCase() === modeFilter.toLowerCase())
+          : modes[0] || null;
+      const userId =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          String(storedUser.id || ""),
+        )
+          ? storedUser.id
+          : null;
+      const booking = await bookingService.createBooking({
+        advisorId: advId,
+        slotId,
+        customerName: normalizedName,
+        customerEmail: normalizedEmail,
+        userId,
+        consultationMode,
+      });
+      const bookingRef = booking.bookingReference;
+      setSlotsByAdvisor((previous) => ({
+        ...previous,
+        [advId]: (previous[advId] || []).map((item) =>
+          item.slot_id === slotId
+            ? {
+                ...item,
+                status: "booked",
+                is_booked: true,
+                booking_ref: bookingRef,
+              }
+            : item,
+        ),
+      }));
+      setBookedAdvisorSlots((previous) =>
+        Array.from(new Set([...previous, slotId])),
+      );
+      setSelectedSlot((previous) => ({ ...previous, [advId]: null }));
+      setActiveAdvisorBooking({
+        advisorId: advId,
+        advisorName:
+          booking.advisorName || advisor.name || advisor.advisor_name || "Advisor",
+        specialization:
+          advisorSpecialisations(advisor).map(readableValue).join(", ") ||
+          t("advisorsBooking.specialist"),
+        email: advisor.email || advisor.contact_email || "",
+        userEmail: normalizedEmail,
+        customerName: normalizedName,
+        consultationMode:
+          booking.consultationMode || consultationMode || t("advisorsBooking.modeUnavailable"),
+        slotId,
+        slotStart: booking.slotStart || slot.slot_start,
+        slotEnd: booking.slotEnd || slot.slot_end,
+        date: formatSlotDate({ slot_start: booking.slotStart || slot.slot_start }),
+        time: formatSlotTime({
+          slot_start: booking.slotStart || slot.slot_start,
+          slot_end: booking.slotEnd || slot.slot_end,
+        }),
+        bookingRef,
+      });
+      setRescheduling(false);
+    } catch (error) {
+      if (error.status === 409) {
+        setErrorMsg(
+          error.code === "ACTIVE_BOOKING_EXISTS"
+            ? t("advisorsBooking.activeBookingConflict")
+            : t("advisorsBooking.slotTaken"),
+        );
+        if (error.code !== "ACTIVE_BOOKING_EXISTS") {
+          setSelectedSlot((previous) => ({ ...previous, [advId]: null }));
+        }
+        loadAdvisors();
+      } else if (!error.status) {
+        setErrorMsg(t("advisorsBooking.networkError"));
+      } else {
+        setErrorMsg(error.message || t("advisorsBooking.bookingError"));
+      }
+    } finally {
+      bookingLock.current = false;
+      setBookingBusy(false);
+    }
   };
 
   const releaseActiveBooking = async (startRescheduling) => {
-    if (!activeAdvisorBooking || releaseBusy) return;
+    if (!activeAdvisorBooking || releaseLock.current) return;
+    releaseLock.current = true;
     setReleaseBusy(true);
     setErrorMsg("");
-
-    const { data, error: releaseErr } = await supabase
-      .from("advisor_slots")
-      .update({
-        status: "available",
-        is_booked: false,
-        booking_ref: null,
-        locked_at: null,
-      })
-      .eq("slot_id", activeAdvisorBooking.slotId)
-      .eq("booking_ref", activeAdvisorBooking.bookingRef)
-      .select("slot_id")
-      .maybeSingle();
-
-    if (releaseErr || !data) {
-      setErrorMsg(
-        releaseErr
-          ? `Could not release the consultation slot (${releaseErr.message}).`
-          : "Could not release the consultation slot. Please refresh and try again.",
+    try {
+      await bookingService.cancelBooking({
+        bookingReference: activeAdvisorBooking.bookingRef,
+        customerEmail: activeAdvisorBooking.userEmail || customerEmail,
+      });
+      setSlotsByAdvisor((previous) => ({
+        ...previous,
+        [activeAdvisorBooking.advisorId]: (
+          previous[activeAdvisorBooking.advisorId] || []
+        ).map((slot) =>
+          slot.slot_id === activeAdvisorBooking.slotId
+            ? { ...slot, status: "available", is_booked: false, booking_ref: null }
+            : slot,
+        ),
+      }));
+      setBookedAdvisorSlots((previous) =>
+        previous.filter((slotId) => slotId !== activeAdvisorBooking.slotId),
       );
+      setActiveAdvisorBooking(null);
+      setSelectedSlot({});
+      setRescheduling(startRescheduling);
+      if (startRescheduling) {
+        setSearchParams({});
+        setLangFilter("");
+        setSpecFilter("");
+        setModeFilter("");
+      }
+    } catch (error) {
+      setErrorMsg(
+        error.status === 409
+          ? t("advisorsBooking.bookingNotActive")
+          : !error.status
+            ? t("advisorsBooking.networkError")
+            : error.message || t("advisorsBooking.cancelError"),
+      );
+    } finally {
+      releaseLock.current = false;
       setReleaseBusy(false);
-      return;
     }
-
-    setSlotsByAdvisor((prev) => ({
-      ...prev,
-      [activeAdvisorBooking.advisorId]: (
-        prev[activeAdvisorBooking.advisorId] || []
-      ).map((slot) =>
-        slot.slot_id === activeAdvisorBooking.slotId
-          ? {
-              ...slot,
-              status: "available",
-              is_booked: false,
-              booking_ref: null,
-              locked_at: null,
-            }
-          : slot,
-      ),
-    }));
-    setBookedAdvisorSlots((prev) =>
-      prev.filter((slotId) => slotId !== activeAdvisorBooking.slotId),
-    );
-    setActiveAdvisorBooking(null);
-    setSelectedSlot({});
-    setRescheduling(startRescheduling);
-    setReleaseBusy(false);
   };
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-6 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
-          <h1 className="text-3xl font-extrabold">Advisor Booking</h1>
+        <div className="mb-8 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+          <h1 className="text-3xl font-extrabold">{t("advisorsBooking.title")}</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
             {rescheduling
-              ? "Choose an available slot with the same or a different advisor."
+              ? t("advisorsBooking.rescheduleIntro")
               : planSpecialisation && planName
-              ? `Specialists for ${planName}. Pick an available date & time slot.`
-              : "Choose a specialist and pick an available date & time slot. Booked slots update live for everyone."}
+                ? t("advisorsBooking.planIntro", { planName })
+                : t("advisorsBooking.intro")}
           </p>
         </div>
 
@@ -508,7 +644,9 @@ export default function AdvisorsBookingPage() {
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-abhaya-orange" />
               <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-extrabold">Your Upcoming Consultation</h2>
+                <h2 className="text-xl font-extrabold">
+                  {t("advisorsBooking.upcomingTitle")}
+                </h2>
                 <p className="mt-2 text-base font-bold">{activeAdvisorBooking.advisorName}</p>
                 <p className="mt-0.5 text-sm">{activeAdvisorBooking.specialization}</p>
                 <p className="mt-3 text-sm">
@@ -516,37 +654,59 @@ export default function AdvisorsBookingPage() {
                   {" • "}
                   <strong>{activeAdvisorBooking.time}</strong>
                 </p>
+                <p className="mt-1 text-sm">
+                  <strong>{t("advisorsBooking.mode")}:</strong>{" "}
+                  {readableValue(
+                    activeAdvisorBooking.consultationMode ||
+                      t("advisorsBooking.modeUnavailable"),
+                  )}
+                </p>
                 <p className="mt-1 text-xs text-abhaya-ink/75">
-                  Booking ID:{" "}
+                  {t("advisorsBooking.bookingReference")}:{" "}
                   <strong className="rounded bg-white px-2 py-0.5 text-abhaya-orange">
                     {activeAdvisorBooking.bookingRef}
                   </strong>
                 </p>
-                <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-bold text-abhaya-maroon shadow-sm">
-                  <Mail className="h-4 w-4 text-abhaya-orange" />
-                  Contact Advisor: {activeAdvisorBooking.email}
-                </p>
+                {activeAdvisorBooking.email && (
+                  <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-bold text-abhaya-maroon shadow-sm">
+                    <Mail className="h-4 w-4 text-abhaya-orange" />
+                    {t("advisorsBooking.contactAdvisor")}: {activeAdvisorBooking.email}
+                  </p>
+                )}
                 <p className="mt-3 text-xs font-semibold text-abhaya-ink/75">
-                  You already have an upcoming consultation. Cancel or reschedule it to book another advisor.
+                  {t("advisorsBooking.activeBookingNote")}
                 </p>
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                   <button
                     type="button"
-                    disabled={releaseBusy}
+                    disabled={releaseBusy || bookingBusy}
                     onClick={() => releaseActiveBooking(true)}
                     className="abhaya-btn-primary inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw className="h-4 w-4" />
-                    {releaseBusy ? "Releasing Slot..." : "Reschedule"}
+                    {releaseBusy
+                      ? t("advisorsBooking.releasing")
+                      : t("advisorsBooking.reschedule")}
                   </button>
                   <button
                     type="button"
-                    disabled={releaseBusy}
+                    disabled={releaseBusy || bookingBusy}
                     onClick={() => releaseActiveBooking(false)}
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-abhaya-maroon px-5 py-3 text-sm font-bold text-abhaya-maroon transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <XCircle className="h-4 w-4" />
-                    {releaseBusy ? "Cancelling..." : "Cancel Booking"}
+                    {releaseBusy
+                      ? t("advisorsBooking.cancelling")
+                      : t("advisorsBooking.cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeAdvisorBooking.slotStart || !activeAdvisorBooking.slotEnd}
+                    onClick={() => downloadCalendarFile(activeAdvisorBooking)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-abhaya-maroon px-5 py-3 text-sm font-bold text-abhaya-maroon transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Download className="h-4 w-4" />
+                    {t("advisorsBooking.addToCalendar")}
                   </button>
                 </div>
               </div>
@@ -556,19 +716,85 @@ export default function AdvisorsBookingPage() {
 
         {rescheduling && (
           <p className="mb-6 rounded-xl border border-abhaya-orange/40 bg-abhaya-cream/70 p-4 text-sm font-semibold text-abhaya-maroon">
-            Your previous slot has been released. Select a new slot below to complete your reschedule.
+            {t("advisorsBooking.reschedulePrompt")}
           </p>
         )}
 
         {errorMsg && (
-          <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+          <div role="alert" className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
             {errorMsg}
           </div>
         )}
 
+        {!activeAdvisorBooking && !loading && advisors.length > 0 && (
+          <>
+            <section className="mb-6 rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
+              <h2 className="text-base font-extrabold text-abhaya-maroon">
+                {t("advisorsBooking.customerDetails")}
+              </h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="booking-customer-name"
+                    className="block text-sm font-semibold text-abhaya-maroon"
+                  >
+                    {t("advisorsBooking.name")}
+                  </label>
+                  <input
+                    id="booking-customer-name"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    value={customerName}
+                    onChange={(event) => {
+                      setCustomerName(event.target.value);
+                      setFieldErrors((previous) => ({ ...previous, name: "" }));
+                    }}
+                    aria-invalid={Boolean(fieldErrors.name)}
+                    aria-describedby={fieldErrors.name ? "booking-name-error" : undefined}
+                    className="mt-1 w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3 py-2 text-sm text-abhaya-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+                  />
+                  {fieldErrors.name && (
+                    <p id="booking-name-error" className="mt-1 text-xs font-semibold text-red-700">
+                      {fieldErrors.name}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label
+                    htmlFor="booking-customer-email"
+                    className="block text-sm font-semibold text-abhaya-maroon"
+                  >
+                    {t("advisorsBooking.email")}
+                  </label>
+                  <input
+                    id="booking-customer-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={customerEmail}
+                    onChange={(event) => {
+                      setCustomerEmail(event.target.value);
+                      setFieldErrors((previous) => ({ ...previous, email: "" }));
+                    }}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "booking-email-error" : undefined}
+                    className="mt-1 w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3 py-2 text-sm text-abhaya-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-abhaya-maroon"
+                  />
+                  {fieldErrors.email && (
+                    <p id="booking-email-error" className="mt-1 text-xs font-semibold text-red-700">
+                      {fieldErrors.email}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
         {loading ? (
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
-            Loading advisors and slots from Supabase...
+            {t("advisorsBooking.loading")}
           </div>
         ) : visibleAdvisors.length === 0 ? (
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center">
@@ -626,7 +852,9 @@ export default function AdvisorsBookingPage() {
                         <Clock className="h-3.5 w-3.5 text-abhaya-orange" /> Consultation Slots
                       </p>
                       {slots.length === 0 ? (
-                        <p className="text-xs text-abhaya-ink/50">No slots loaded for this advisor.</p>
+                        <p className="text-xs text-abhaya-ink/50">
+                          {t("advisorsBooking.noSlots")}
+                        </p>
                       ) : (
                         <div className="space-y-2">
                           {slots.map((slot) => {
@@ -637,7 +865,7 @@ export default function AdvisorsBookingPage() {
                               String(slot.status || "").toLowerCase() === "busy" ||
                               bookedAdvisorSlots.includes(sId);
                             const isUnavailable =
-                              isSlotBooked || Boolean(activeAdvisorBooking);
+                              isSlotBooked || Boolean(activeAdvisorBooking) || bookingBusy;
                             const isPicked = selectedSlot[advId] === sId;
                             const label = formatSlotLabel(slot);
 
@@ -666,10 +894,10 @@ export default function AdvisorsBookingPage() {
                                       ? `Booked (${slot.booking_ref})`
                                       : "Booked"
                                     : isPicked
-                                    ? "Selected"
-                                    : activeAdvisorBooking
-                                    ? "Unavailable"
-                                    : "Open"}
+                                      ? t("advisorsBooking.selected")
+                                      : activeAdvisorBooking
+                                        ? t("advisorsBooking.unavailable")
+                                        : t("advisorsBooking.available")}
                                 </span>
                               </button>
                             );
@@ -690,7 +918,9 @@ export default function AdvisorsBookingPage() {
                     className="abhaya-btn-primary mt-6 inline-flex w-full items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Calendar className="h-4 w-4" />{" "}
-                    {bookingBusy ? "Booking..." : "Book Slot"}
+                    {bookingBusy
+                      ? t("advisorsBooking.booking")
+                      : t("advisorsBooking.bookSlot")}
                   </button>
                 </div>
               );

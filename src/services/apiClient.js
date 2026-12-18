@@ -30,6 +30,7 @@ export async function apiRequest(endpoint, options = {}) {
     const error = new Error(message);
     error.status = response.status;
     error.endpoint = normalizedEndpoint;
+    error.code = errPayload.code;
     throw error;
   }
   return response.json();

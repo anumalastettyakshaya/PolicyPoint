@@ -118,6 +118,8 @@ export function evaluateWeb(form, opts = {}) {
   return {
     valid: true, calculation: toCalculation(result),
     recommendations: P.shortlist.map(c => toRecommendation(c, profile)),
+    gapClosure: P.gap_closure,
+    budgetFallback: P.budget_fallback,
     basket: { protection: P.recommended_basket.protection?.product_id ?? null, goalOrSavings: P.recommended_basket.goal_or_savings?.product_id ?? null, budgetUsedMonthly: P.recommended_basket.budget_used_monthly },
     notRecommended: P.ineligible.map(i => ({ productId: i.product_id, productName: i.product_name, reasons: i.reasons })),
     message: P.message, validation: result.validation, chart: result.chart,

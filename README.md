@@ -1,7 +1,7 @@
-# AbhayaBhima (PolicyPoint)
+# AbhayaBima
 
 ## What It Does & The Problem It Solves
-AbhayaBhima helps users evaluate their insurance needs, explore and compare plans, simulate life events, and manage a portable **Protection Passport** containing their personal details—all in one place backed by Supabase. It addresses the fragmentation and lack of transparency users face when comparing policies and keeping personal details consistent across providers.
+AbhayaBima helps users evaluate their insurance needs, explore and compare plans, simulate life events, and manage a portable **Protection Passport** containing their personal details—all in one place backed by Supabase. It addresses the fragmentation and lack of transparency users face when comparing policies and keeping personal details consistent across providers.
 
 1. **Install dependencies:**
    ```bash
@@ -11,7 +11,8 @@ AbhayaBhima helps users evaluate their insurance needs, explore and compare plan
    ```bash
    cp .env.example .env
    ```
-   Set `VITE_API_BASE_URL` to your running Express/Supabase API URL (default: `http://localhost:5000/api`).
+   Set `VITE_API_BASE_URL` to your running Express/Supabase API URL (default: `http://localhost:5000/api`), plus `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for browser access.
+   Configure server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for Express database operations. Never expose the service-role key through a `VITE_*` variable or commit its value.
 3. **Run the API and frontend together** (the API is required for Gemini chat):
    ```bash
    npm run dev
@@ -21,8 +22,7 @@ AbhayaBhima helps users evaluate their insurance needs, explore and compare plan
    ```bash
    npm run build
    ```
-
-The assessment API is mounted at `/api/engine`; the client appends `/api` when a configured API origin omits it.
+The assessment API is mounted at `/api/engine`; the client appends `/api` when a configured API origin omits it. The app displays an online-services warning when `/api/health` cannot be reached; local coverage calculations remain available.
 
 ## Member D AI Assistant & Claims Trust Test (`agent`)
 - **Backend AI routes:** `GET /api/ai/status` and `POST /api/ai/chat` in `server/index.js` (optional `GEMINI_API_KEY` + `GEMINI_MODEL=gemini-3.1-flash-lite` in `.env` server-side only; status reports configuration, not whether Google has validated the key).
@@ -33,7 +33,7 @@ The assessment API is mounted at `/api/engine`; the client appends `/api` when a
 - See [AI and document-check contract](./docs/05-ai-and-document-check-contract.md) and [Integration and test checklist](./docs/06-integration-and-test-checklist.md).
 
 ## Environment Variables & Data Location
-Supabase configuration is in `src/lib/supabaseClient.js` and reads environment variables if provided by the deployment or host environment.
+The browser Supabase client in `src/lib/supabaseClient.js` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The Express server reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; the service-role key must remain server-side. `VITE_API_BASE_URL` points the frontend to the Express API.
 
 The remote database is the Supabase PostgreSQL `public.profiles` table, with Row Level Security (RLS) policies scoped to `auth.uid() = id`. Its columns are `id` (uuid, references `auth.users(id)`), `full_name`, `email`, `date_of_birth`, `gender`, `phone`, `city_country`, `residency`, `passport_data` (jsonb), and `updated_at`.
 

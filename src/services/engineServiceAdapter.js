@@ -30,12 +30,15 @@ export const engineServiceAdapter = {
     age,
     gender,
     smoker,
+    assessment: suppliedAssessment,
   }) {
-    let assessment = null;
-    try {
-      assessment = JSON.parse(sessionStorage.getItem(LAST_ASSESSMENT_KEY) || 'null');
-    } catch {
-      assessment = null;
+    let assessment = suppliedAssessment ?? null;
+    if (!assessment) {
+      try {
+        assessment = JSON.parse(sessionStorage.getItem(LAST_ASSESSMENT_KEY) || 'null');
+      } catch {
+        assessment = null;
+      }
     }
 
     return quoteWeb({
