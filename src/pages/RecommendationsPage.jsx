@@ -1,3 +1,4 @@
+﻿import PlanName from "../components/PlanName";
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { evaluateWeb } from "../engine/webAdapter";
@@ -15,7 +16,7 @@ import {
 const STORAGE_KEY = "abhaya_assessment_form";
 
 const formatINR = (val) => {
-  if (!val && val !== 0) return "—";
+  if (!val && val !== 0) return "â€”";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -142,7 +143,7 @@ export default function RecommendationsPage() {
                         key={plan.productId}
                         to={`/plans/${plan.productId}`}
                         className="group relative z-10 flex h-full flex-1 flex-col items-center justify-end"
-                        title={`${plan.productName}: ${plan.score}% Match`}
+                        title={`$<PlanName name={plan.productName} />: ${plan.score}% Match`}
                       >
                         <span className="mb-1.5 text-xs font-extrabold text-abhaya-maroon transition group-hover:scale-110">
                           {plan.score}%
@@ -171,7 +172,7 @@ export default function RecommendationsPage() {
                         className="flex-1 text-center text-[11px] font-bold leading-tight text-abhaya-maroon hover:text-abhaya-orange hover:underline"
                       >
                         {plan.productName.length > 16
-                          ? `${plan.productName.slice(0, 15)}…`
+                          ? `${plan.productName.slice(0, 15)}â€¦`
                           : plan.productName}
                       </Link>
                     ))}
@@ -231,12 +232,12 @@ export default function RecommendationsPage() {
                     to={`/plans/${plan.productId}`}
                     className="group inline-flex items-center gap-1.5 text-lg font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                   >
-                    {plan.productName}
+                    <PlanName name={plan.productName} />
                     <ExternalLink className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
                   </Link>
 
                   <p className="mt-2 text-sm font-semibold text-abhaya-ink/85">
-                    Cover: {formatINR(plan.recommendedSumAssured)} • {plan.recommendedTenure} yrs
+                    Cover: {formatINR(plan.recommendedSumAssured)} â€¢ {plan.recommendedTenure} yrs
                   </p>
                   <p className="text-xs text-abhaya-ink/65">
                     {plan.monthlyPremium != null
@@ -295,7 +296,7 @@ export default function RecommendationsPage() {
                           to={`/plans/${plan.productId}`}
                           className="font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                         >
-                          {plan.productName}
+                          <PlanName name={plan.productName} />
                         </Link>
                       </td>
                       <td className="px-4 py-3.5 text-xs font-semibold">{plan.productType}</td>
@@ -312,7 +313,7 @@ export default function RecommendationsPage() {
                         {formatINR(plan.recommendedSumAssured)} ({plan.recommendedTenure} yrs)
                       </td>
                       <td className="px-4 py-3.5 text-xs">
-                        {plan.monthlyPremium != null ? formatINR(plan.monthlyPremium) : "—"}
+                        {plan.monthlyPremium != null ? formatINR(plan.monthlyPremium) : "â€”"}
                       </td>
                       <td className="px-4 py-3.5 text-right">
                         <Link
@@ -353,3 +354,4 @@ export default function RecommendationsPage() {
     </div>
   );
 }
+

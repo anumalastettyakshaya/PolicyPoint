@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, ArrowRight, MessageSquare, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
 import { useJourney } from "../context/JourneyContext";
+import { evaluateWeb } from "../engine/webAdapter";
 
 function formatInr(value) {
   const num = Number(value);
@@ -89,7 +90,7 @@ export default function AssessmentPage() {
         setValidationErrors(result?.validation?.errors ?? [{ message: "Please review the highlighted fields before calculating." }]);
         return;
       }
-      setAutoScrollNeeded(true);
+      navigate("/coverage");
     } catch (err) {
       setValidationErrors([{ message: err?.message || "Unable to calculate coverage right now. Please try again." }]);
     } finally {

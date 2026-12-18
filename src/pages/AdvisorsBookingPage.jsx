@@ -3,11 +3,12 @@ import { supabase } from "../lib/supabaseClient";
 import { Calendar, CheckCircle2, Mail, UserCheck, Clock } from "lucide-react";
 
 function makeBookingId(email) {
-  const cleanPrefix = (email || "guest")
-    .split("@")[0]
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .toUpperCase()
-    .slice(0, 10) || "USER";
+  const cleanPrefix =
+    (email || "guest")
+      .split("@")[0]
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .slice(0, 10) || "USER";
   const shortCode = Math.floor(1000 + Math.random() * 9000);
   return `ABH-${cleanPrefix}-${shortCode}`;
 }
@@ -71,7 +72,7 @@ export default function AdvisorsBookingPage() {
     }
   })();
 
-  const userEmail = storedUser.email || "guest@abhayabhima.in";
+  const userEmail = storedUser.email || "guest@abhayabima.in";
 
   async function loadAdvisors() {
     setLoading(true);
@@ -152,7 +153,7 @@ export default function AdvisorsBookingPage() {
     setSelectedSlot((prev) => ({ ...prev, [advId]: null }));
     setBooking({
       advisorName: advisor.name || advisor.advisor_name || "Advisor",
-      email: advisor.email || advisor.contact_email || "support@abhayabhima.in",
+      email: advisor.email || advisor.contact_email || "support@abhayabima.in",
       userEmail,
       time: formatSlotLabel(slot),
       ref: bookingRef,
@@ -164,7 +165,10 @@ export default function AdvisorsBookingPage() {
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <div className="mb-8 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
-          <h1 className="text-3xl font-extrabold">Book Your Advisor</h1>
+          <h1 className="text-3xl font-extrabold">Advisor Booking</h1>
+          <p className="mt-1 text-sm text-abhaya-cream/90">
+            Choose a specialist and pick an available date &amp; time slot. Booked slots update live for everyone.
+          </p>
         </div>
 
         {booking && (
@@ -211,12 +215,23 @@ export default function AdvisorsBookingPage() {
               return (
                 <div key={advId} className="abhaya-card flex flex-col justify-between p-6">
                   <div>
-                    <UserCheck className="mb-3 h-7 w-7 text-abhaya-orange" />
-                    <h2 className="text-xl font-extrabold text-abhaya-maroon">
-                      {adv.name || adv.advisor_name || `Advisor ${advId}`}
-                    </h2>
-                    <p className="mt-1 text-sm font-semibold text-abhaya-ink/80">
-                      {adv.specialization || adv.specialisation || "Life Insurance Specialist"}
+                    {/* Name right beside the icon */}
+                    <div className="flex items-center gap-2.5">
+                      <UserCheck className="h-7 w-7 shrink-0 text-abhaya-orange" />
+                      <h2 className="text-xl font-extrabold text-abhaya-maroon">
+                        {adv.name || adv.advisor_name || `Advisor ${advId}`}
+                      </h2>
+                    </div>
+
+                    {/* Specialization on the next line */}
+                    <p className="mt-2 text-sm font-semibold text-abhaya-ink/85">
+                      {adv.specialization ||
+                        adv.specialisation ||
+                        adv.speciality ||
+                        adv.specialty ||
+                        adv.expertise ||
+                        adv.focus_area ||
+                        "Life Insurance Specialist"}
                     </p>
                     <p className="mt-0.5 text-xs text-abhaya-ink/60">
                       {formatLanguages(adv.languages || adv.language)}

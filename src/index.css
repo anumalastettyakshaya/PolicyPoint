@@ -60,3 +60,26 @@ body,
   padding: 0;
   overflow-x: hidden;
 }
+/* === Telugu & Multilingual Typography Fix === */
+html.translated-ltr,
+html.translated-rtl,
+body {
+  font-family: 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+}
+
+/* Prevent Telugu vowel/consonant marks from overlapping */
+font,
+p,
+span,
+a,
+button,
+h1, h2, h3, h4, h5, h6,
+li, label {
+  line-height: 1.65 !important;
+}
+
+/* Stop stretched letter-spacing from breaking Telugu conjuncts */
+header, nav, header a, nav a, header button, nav button {
+  letter-spacing: normal !important;
+  white-space: nowrap;
+}

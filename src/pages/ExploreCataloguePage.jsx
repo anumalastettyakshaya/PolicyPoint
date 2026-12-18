@@ -1,3 +1,4 @@
+﻿import PlanName from "../components/PlanName";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
@@ -100,7 +101,7 @@ export default function ExploreCataloguePage() {
         {/* States */}
         {loading ? (
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm font-semibold text-abhaya-ink/70">
-            Loading official plans from Supabase...
+            Loading official plans...
           </div>
         ) : errorMsg ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-700">
@@ -140,7 +141,7 @@ export default function ExploreCataloguePage() {
                       <span className="text-[11px] font-bold text-abhaya-ink/50">ID: {id}</span>
                     </div>
 
-                    <h2 className="text-lg font-extrabold text-abhaya-maroon">{name}</h2>
+                    <h2 className="text-lg font-extrabold text-abhaya-maroon"><PlanName name={name} /></h2>
                     <p className="mt-2 text-sm leading-6 text-abhaya-ink/75">{summary}</p>
 
                     {/* Beginner-friendly Quick Facts */}
@@ -149,7 +150,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <Users className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Entry Age:</strong> {minAge ?? "—"} to {maxAge ?? "—"} yrs
+                            <strong>Entry Age:</strong> {minAge ?? "â€”"} to {maxAge ?? "â€”"} yrs
                           </span>
                         </p>
                       )}
@@ -157,7 +158,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <Calendar className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Policy Term:</strong> {minTenure ?? "—"} to {maxTenure ?? "—"} yrs
+                            <strong>Policy Term:</strong> {minTenure ?? "â€”"} to {maxTenure ?? "â€”"} yrs
                           </span>
                         </p>
                       )}
@@ -165,7 +166,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <IndianRupee className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Cover Range:</strong> {formatINR(minSA)} – {formatINR(maxSA)}
+                            <strong>Cover Range:</strong> {formatINR(minSA)} â€“ {formatINR(maxSA)}
                           </span>
                         </p>
                       )}
@@ -184,7 +185,7 @@ export default function ExploreCataloguePage() {
                     to={`/plans/${id}`}
                     className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
                   >
-                    Personalize & See Full Details <ArrowRight className="h-4 w-4" />
+                    See Details <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               );
@@ -195,3 +196,4 @@ export default function ExploreCataloguePage() {
     </div>
   );
 }
+

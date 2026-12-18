@@ -1,17 +1,20 @@
-import React from "react";
+﻿import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, UserCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import LanguageSwitcher from "../LanguageSwitcher";
 
 const NAV_TABS = [
-  { label: "Plans", to: "/explore" },
-  { label: "Get a Plan", to: "/assess" },
-  { label: "Advisor Booking", to: "/advisors" },
-  { label: "Claim Stress Test", to: "/claims-check" },
+  { key: "plans", label: "Plans", to: "/explore" },
+  { key: "getPlan", label: "Get a Plan", to: "/assess" },
+  { key: "advisorBooking", label: "Advisor Booking", to: "/advisors" },
+  { key: "claimStressTest", label: "Claim Stress Test", to: "/claims-check" },
 ];
 
-export default function Navbar() {
+export default function Navbar({ passportName, onOpenPassport }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const storedUser = (() => {
     try {
@@ -24,13 +27,16 @@ export default function Navbar() {
   const isLoggedIn = Boolean(storedUser);
   const isLanding = pathname === "/";
 
+  const displayName =
+    passportName || storedUser?.name || storedUser?.email || "Member";
+
   const handleLogout = () => {
     sessionStorage.removeItem("abhaya_user");
     navigate("/");
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-abhaya-peach/50 bg-[#FFF5E8]/95 backdrop-blur-md">
+    <header translate="no" className="notranslate sticky top-0 z-50 w-full border-b border-abhaya-peach/50 bg-[#FFF5E8]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5 sm:px-8">
         <Link to={isLoggedIn ? "/explore" : "/"} className="flex items-center gap-2.5">
           <img
@@ -39,11 +45,11 @@ export default function Navbar() {
             className="h-9 w-auto object-contain"
           />
           <div>
-            <span className="text-xl font-extrabold tracking-tight text-abhaya-maroon">
+            <span translate="no" className="notranslate text-xl font-extrabold tracking-tight text-abhaya-maroon">
               Abhaya<span className="text-abhaya-orange">Bhima</span>
             </span>
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-abhaya-ink/55">
-              Life Insurance Clarity
+            <p className="text-[9px] font-bold uppercase tracking-normal text-abhaya-ink/55">
+              {t("nav.tagline", "Life Insurance Clarity")}
             </p>
           </div>
         </Link>
@@ -52,13 +58,13 @@ export default function Navbar() {
         {isLanding && !isLoggedIn && (
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#how-it-works" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              How it works
+              {t("nav.howItWorks", "How it works")}
             </a>
             <a href="#features" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              Features
+              {t("nav.features", "Features")}
             </a>
             <a href="#why-us" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              Why AbhayaBhima
+              {t("nav.whyUs", "Why AbhayaBhima")}
             </a>
           </nav>
         )}
@@ -77,13 +83,13 @@ export default function Navbar() {
                 <Link
                   key={tab.to}
                   to={tab.to}
-                  className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold leading-relaxed transition ${
                     active
                       ? "bg-abhaya-maroon text-white shadow-sm"
                       : "text-abhaya-ink/80 hover:bg-abhaya-cream hover:text-abhaya-maroon"
                   }`}
                 >
-                  {tab.label}
+                  {t(`nav.${tab.key}`, tab.label)}
                 </Link>
               );
             })}
@@ -93,30 +99,41 @@ export default function Navbar() {
         {/* Right Actions */}
         {isLoggedIn ? (
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full bg-abhaya-cream/70 px-3 py-1.5 text-xs font-bold text-abhaya-maroon sm:inline-flex">
+            <div translate="no" className="notranslate">
+              <LanguageSwitcher />
+            </div>
+            <button
+              type="button"
+              onClick={onOpenPassport}
+              aria-label={`Open profile for ${displayName}`}
+              className="hidden items-center gap-1.5 rounded-full bg-abhaya-cream/70 px-3 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-cream sm:inline-flex"
+            >
               <UserCircle className="h-4 w-4 text-abhaya-orange" />
-              {storedUser.name || storedUser.email || "Member"}
-            </span>
+              <span translate="no" className="notranslate">{displayName}</span>
+            </button>
             <button
               onClick={handleLogout}
               className="inline-flex items-center gap-1.5 rounded-full border border-abhaya-maroon px-4 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
             >
-              <LogOut className="h-3.5 w-3.5" /> Logout
+              <LogOut className="h-3.5 w-3.5" /> {t("nav.logout", "Logout")}
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2.5">
+            <div translate="no" className="notranslate">
+              <LanguageSwitcher />
+            </div>
             <Link
               to="/auth?mode=login"
               className="rounded-full border border-abhaya-maroon px-5 py-1.5 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-cream/60"
             >
-              Login
+              {t("nav.login", "Login")}
             </Link>
             <Link
               to="/auth?mode=signup"
               className="rounded-full bg-abhaya-maroon px-5 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-abhaya-orange"
             >
-              Sign Up
+              {t("nav.signup", "Sign Up")}
             </Link>
           </div>
         )}
@@ -124,3 +141,4 @@ export default function Navbar() {
     </header>
   );
 }
+
