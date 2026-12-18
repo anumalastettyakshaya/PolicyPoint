@@ -348,7 +348,7 @@ export default function AssessmentForm() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-800">Preferred Payment Frequency</label>
+          <label className="block text-sm font-semibold text-slate-800">Preferred Mode of Premium Payment</label>
           <select
             value={assessment.paymentFrequency}
             onChange={(e) => updateField('paymentFrequency', e.target.value)}

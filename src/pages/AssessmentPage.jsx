@@ -181,7 +181,7 @@ export default function AssessmentPage() {
 
                 <div>
                   <label htmlFor="assess-paymentFrequency" className="mb-1.5 block text-xs font-bold uppercase text-abhaya-maroon">
-                    Payment Frequency
+                    Mode of Premium Payment
                   </label>
                   <select
                     id="assess-paymentFrequency"
@@ -330,7 +330,7 @@ export default function AssessmentPage() {
                 disabled={submitting}
                 className="abhaya-btn-primary inline-flex items-center gap-2 px-8 py-3.5 disabled:opacity-60"
               >
-                {submitting ? "Calculating..." : "Calculate Coverage & Recommendations"}{" "}
+                {submitting ? "Calculating..." : "Recommend"}{" "}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

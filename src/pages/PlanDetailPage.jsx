@@ -1,5 +1,6 @@
+﻿import PlanName from "../components/PlanName";
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { catalogue } from "../engine/webAdapter";
 import {
@@ -21,12 +22,12 @@ const LIFE_EVENTS = [
 
 const formatLakhs = (val) => {
   const num = Number(val) || 0;
-  if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)} Cr`;
-  return `₹${Math.round(num / 100000)} L`;
+  if (num >= 10000000) return `â‚¹${(num / 10000000).toFixed(2)} Cr`;
+  return `â‚¹${Math.round(num / 100000)} L`;
 };
 
 const formatINR = (val) => {
-  if (val == null || val === "") return "—";
+  if (val == null || val === "") return "â€”";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -35,10 +36,14 @@ const formatINR = (val) => {
 };
 
 export default function PlanDetailPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { productId } = useParams();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedEvents, setSelectedEvents] = useState([]);
+
+  const fromRecommendations = location.state?.from === "recommendations";
 
   useEffect(() => {
     let mounted = true;
@@ -85,8 +90,8 @@ export default function PlanDetailPage() {
             exclusions: data.key_exclusions || data.exclusions || "",
             minEntryAge: data.min_entry_age ?? data.min_age ?? 18,
             maxEntryAge: data.max_entry_age ?? data.max_age ?? 65,
-            minTenure: data.min_policy_term_years ?? data.min_tenure ?? "—",
-            maxTenure: data.max_policy_term_years ?? data.max_tenure ?? "—",
+            minTenure: data.min_policy_term_years ?? data.min_tenure ?? "â€”",
+            maxTenure: data.max_policy_term_years ?? data.max_tenure ?? "â€”",
             minSumAssured: data.min_sum_assured_inr ?? data.min_sum_assured ?? null,
             maxSumAssured: data.max_sum_assured_inr ?? data.max_sum_assured ?? null,
           });
@@ -108,7 +113,7 @@ export default function PlanDetailPage() {
     );
   };
 
-  const baseCover = 10000000; // ₹1 Cr baseline for visual comparison
+  const baseCover = 10000000; // â‚¹1 Cr baseline for visual comparison
   const adjustedCover = useMemo(() => {
     const extra = LIFE_EVENTS.filter((e) => selectedEvents.includes(e.id)).reduce(
       (sum, e) => sum + e.extraCover,
@@ -129,12 +134,13 @@ export default function PlanDetailPage() {
     return (
       <div className="min-h-screen bg-[#FFF8F0] px-4 py-20 text-center">
         <p className="text-lg font-extrabold text-abhaya-maroon">Plan not found.</p>
-        <Link
-          to="/explore"
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
           className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
-        </Link>
+        </button>
       </div>
     );
   }
@@ -143,23 +149,27 @@ export default function PlanDetailPage() {
   const diff = adjustedCover - baseCover;
   const baseHeight = Math.max(12, Math.round((baseCover / maxCover) * 100));
   const adjHeight = Math.max(12, Math.round((adjustedCover / maxCover) * 100));
+  const planFilterParam = encodeURIComponent(
+    plan.productType || plan.category || plan.productName || ""
+  );
 
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-8">
-        <Link
-          to="/explore"
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
           className="inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
-        </Link>
+        </button>
 
         {/* 1. HEADER: ONLY THE PLAN NAME */}
         <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <ShieldCheck className="h-3.5 w-3.5" /> {plan.productType || "Life Insurance"}
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold">{plan.productName}</h1>
+          <h1 className="mt-3 text-3xl font-extrabold"><PlanName name={plan.productName} /></h1>
           <p className="mt-2 max-w-2xl text-sm text-abhaya-cream/90">
             {plan.summary}
           </p>
@@ -182,7 +192,7 @@ export default function PlanDetailPage() {
               Entry Age
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {plan.minEntryAge}–{plan.maxEntryAge} Years
+              {plan.minEntryAge}â€“{plan.maxEntryAge} Years
             </p>
           </div>
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
@@ -190,7 +200,7 @@ export default function PlanDetailPage() {
               Policy Term
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {plan.minTenure ?? "—"}–{plan.maxTenure ?? "—"} Years
+              {plan.minTenure ?? "â€”"}â€“{plan.maxTenure ?? "â€”"} Years
             </p>
           </div>
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
@@ -198,7 +208,7 @@ export default function PlanDetailPage() {
               Sum Assured Range
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {formatINR(plan.minSumAssured)} – {formatINR(plan.maxSumAssured)}
+              {formatINR(plan.minSumAssured)} â€“ {formatINR(plan.maxSumAssured)}
             </p>
           </div>
         </div>
@@ -261,7 +271,7 @@ export default function PlanDetailPage() {
               <span>{formatLakhs(maxCover * 0.75)}</span>
               <span>{formatLakhs(maxCover * 0.5)}</span>
               <span>{formatLakhs(maxCover * 0.25)}</span>
-              <span>₹0</span>
+              <span>â‚¹0</span>
             </div>
 
             {/* Plot Area */}
@@ -337,22 +347,47 @@ export default function PlanDetailPage() {
           </div>
         </div>
 
-        {/* 3. BOTTOM DIALOG BOX (Replaces the "Book Advisor" button) */}
+        {/* 3. BOTTOM DIALOG BOX */}
         <div className="rounded-2xl border-2 border-abhaya-peach bg-[#FFF9F2] p-6 text-abhaya-maroon shadow-sm">
-          <h3 className="text-base font-extrabold">Want to take this plan or book an advisor?</h3>
-          <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
-            To proceed with this policy or schedule a consultation with a verified advisor, please
-            enter your basic details in <strong>Get a Plan</strong> first. Once your profile is
-            completed, you can check eligibility and book an advisor tailored to your needs.
-          </p>
-          <Link
-            to="/assessment"
-            className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
-          >
-            Go to Get a Plan <ArrowRight className="h-4 w-4" />
-          </Link>
+          {fromRecommendations ? (
+            <>
+              <h3 className="text-base font-extrabold">
+                Ready to talk to a specialist for this plan?
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
+                Connect directly with advisors specialized in{" "}
+                <strong>{plan.productType || plan.productName}</strong> to review coverage,
+                riders, and next steps.
+              </p>
+              <Link
+                to={`/advisors?plan=${planFilterParam}`}
+                className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
+              >
+                Book Advisor for this Plan <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
+          ) : (
+            <>
+              <h3 className="text-base font-extrabold">
+                Want to take this plan or book an advisor?
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
+                To proceed with this policy or schedule a consultation with a verified advisor,
+                please enter your basic details in <strong>Get a Plan</strong> first. Once your
+                profile is completed, you can check eligibility and book an advisor tailored to your
+                needs.
+              </p>
+              <Link
+                to="/assess"
+                className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
+              >
+                Go to Get a Plan <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>
   );
 }
+

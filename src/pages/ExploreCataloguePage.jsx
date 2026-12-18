@@ -1,3 +1,4 @@
+﻿import PlanName from "../components/PlanName";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
@@ -155,7 +156,7 @@ export default function ExploreCataloguePage() {
                       <span className="text-[11px] font-bold text-abhaya-ink/50">ID: {id}</span>
                     </div>
 
-                    <h2 className="text-lg font-extrabold text-abhaya-maroon">{name}</h2>
+                    <h2 className="text-lg font-extrabold text-abhaya-maroon"><PlanName name={name} /></h2>
                     <p className="mt-2 text-sm leading-6 text-abhaya-ink/75">{summary}</p>
 
                     {/* Beginner-friendly Quick Facts */}
@@ -164,7 +165,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <Users className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Entry Age:</strong> {minAge ?? "—"} to {maxAge ?? "—"} yrs
+                            <strong>Entry Age:</strong> {minAge ?? "â€”"} to {maxAge ?? "â€”"} yrs
                           </span>
                         </p>
                       )}
@@ -172,7 +173,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <Calendar className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Policy Term:</strong> {minTenure ?? "—"} to {maxTenure ?? "—"} yrs
+                            <strong>Policy Term:</strong> {minTenure ?? "â€”"} to {maxTenure ?? "â€”"} yrs
                           </span>
                         </p>
                       )}
@@ -180,7 +181,7 @@ export default function ExploreCataloguePage() {
                         <p className="flex items-center gap-2">
                           <IndianRupee className="h-3.5 w-3.5 shrink-0 text-abhaya-orange" />
                           <span>
-                            <strong>Cover Range:</strong> {formatINR(minSA)} – {formatINR(maxSA)}
+                            <strong>Cover Range:</strong> {formatINR(minSA)} â€“ {formatINR(maxSA)}
                           </span>
                         </p>
                       )}
@@ -210,3 +211,4 @@ export default function ExploreCataloguePage() {
     </div>
   );
 }
+

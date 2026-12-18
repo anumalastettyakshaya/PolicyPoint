@@ -319,7 +319,7 @@ export default function LandingPage() {
 
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24">
           <SectionHeading
-            eyebrow="Why AbhayaBhima"
+            eyebrow="Why AbhayaBima"
             title="Real Impact Across Every Stakeholder"
             light
           />
@@ -365,11 +365,11 @@ export default function LandingPage() {
               <div className="flex items-center gap-3">
                 <img
                   src="/images/logo.png"
-                  alt="AbhayaBhima"
+                  alt="AbhayaBima"
                   className="h-10 w-auto object-contain"
                 />
                 <div>
-                  <h2 className="text-xl font-extrabold">AbhayaBhima</h2>
+                  <h2 className="text-xl font-extrabold">AbhayaBima</h2>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">
                     Life insurance clarity
                   </p>
@@ -391,14 +391,14 @@ export default function LandingPage() {
                   How it works
                 </a>
                 <a href="#why-us" className="transition hover:text-abhaya-peach">
-                  Why AbhayaBhima
+                  Why AbhayaBima
                 </a>
               </div>
             </div>
           </div>
 
           <div className="flex flex-col items-center justify-between gap-4 pt-7 text-center text-xs text-white/45 sm:flex-row sm:text-left">
-            <p>© 2026 AbhayaBhima. All rights reserved.</p>
+            <p>© 2026 AbhayaBima. All rights reserved.</p>
           </div>
         </div>
       </footer>
