@@ -45,7 +45,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
             className="h-9 w-auto object-contain"
           />
           <div>
-            <span className="text-xl font-extrabold tracking-tight text-abhaya-maroon">
+            <span translate="no" className="notranslate text-xl font-extrabold tracking-tight text-abhaya-maroon">
               Abhaya<span className="text-abhaya-orange">Bhima</span>
             </span>
             <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-abhaya-ink/55">
@@ -99,7 +99,9 @@ export default function Navbar({ passportName, onOpenPassport }) {
         {/* Right Actions */}
         {isLoggedIn ? (
           <div className="flex items-center gap-3">
-            <LanguageSwitcher />
+            <div translate="no" className="notranslate">
+              <LanguageSwitcher />
+            </div>
             <button
               type="button"
               onClick={onOpenPassport}
@@ -107,7 +109,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
               className="hidden items-center gap-1.5 rounded-full bg-abhaya-cream/70 px-3 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-cream sm:inline-flex"
             >
               <UserCircle className="h-4 w-4 text-abhaya-orange" />
-              <span>{displayName}</span>
+              <span translate="no" className="notranslate">{displayName}</span>
             </button>
             <button
               onClick={handleLogout}
@@ -118,7 +120,9 @@ export default function Navbar({ passportName, onOpenPassport }) {
           </div>
         ) : (
           <div className="flex items-center gap-2.5">
-            <LanguageSwitcher />
+            <div translate="no" className="notranslate">
+              <LanguageSwitcher />
+            </div>
             <Link
               to="/auth?mode=login"
               className="rounded-full border border-abhaya-maroon px-5 py-1.5 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-cream/60"
