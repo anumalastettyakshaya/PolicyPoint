@@ -4,10 +4,14 @@ import '../styles/aiTrustTools.css';
 
 const EMPTY_FIELDS = {
   insuredName: '',
-  dob: '',
+  age: '',
+  gender: '',
+  smokerStatus: '',
   nomineeName: '',
   nomineeRelationship: '',
   policyNumber: '',
+  policyName: '',
+  policyTerm: '',
   sumAssured: '',
   premium: '',
   paymentFrequency: '',
@@ -15,14 +19,18 @@ const EMPTY_FIELDS = {
 };
 
 const FIELD_LABELS = [
-  ['insuredName', 'Insured name'],
-  ['dob', 'Date of birth'],
-  ['nomineeName', 'Nominee name'],
-  ['nomineeRelationship', 'Nominee relationship'],
+  ['insuredName', 'Name of the Policy Holder'],
+  ['age', 'Age'],
+  ['gender', 'Gender'],
+  ['smokerStatus', 'Tobacco / Smoker Status'],
+  ['nomineeName', 'Nominee Name'],
+  ['nomineeRelationship', 'Nominee Relationship'],
   ['policyNumber', 'Fictional policy number'],
+  ['policyName', 'Policy Name'],
+  ['policyTerm', 'Policy Term (Years)'],
   ['sumAssured', 'Sum assured'],
   ['premium', 'Premium'],
-  ['paymentFrequency', 'Payment frequency'],
+  ['paymentFrequency', 'Mode of Premium Payment'],
   ['policyStartDate', 'Policy start date'],
 ];
 
@@ -62,7 +70,6 @@ export default function ClaimsTrustChecker({ service = aiTrustAdapter }) {
     <section className="pp-claims abhaya-card" aria-label="Claims Trust Test">
       <header className="pp-panel-header">
         <div>
-          <span className="pp-eyebrow">LOCAL DOCUMENT CHECK · NO CLAIM DECISION</span>
           <h2>Policy Details &amp; Document Upload</h2>
           <p>Compare sample policy details with text found in a fictional document.</p>
         </div>
@@ -78,7 +85,8 @@ export default function ClaimsTrustChecker({ service = aiTrustAdapter }) {
             <label key={key}>
               {label}
               <input
-                type="text"
+                type={['age', 'policyTerm'].includes(key) ? 'number' : 'text'}
+                min={['age', 'policyTerm'].includes(key) ? '0' : undefined}
                 value={fields[key]}
                 onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))}
               />
