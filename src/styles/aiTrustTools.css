@@ -109,23 +109,6 @@
   flex-shrink: 0;
 }
 
-.pp-lang-select {
-  cursor: pointer;
-  border: 1px solid rgb(253 186 116 / 0.55);
-  border-radius: 9999px;
-  background: rgb(255 255 255 / 0.16);
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.3rem 0.55rem;
-  outline: none;
-}
-
-.pp-lang-select option {
-  background: #ffffff;
-  color: #2A0A0E;
-}
-
 .pp-assistant .pp-icon-button {
   cursor: pointer;
   border: 1px solid rgb(255 255 255 / 0.25);
@@ -280,28 +263,39 @@
 }
 
 .pp-suggestion-toggle {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  align-self: flex-start;
+  align-self: stretch;
+  width: 100%;
+  min-height: 2.4rem;
   cursor: pointer;
-  border: 0;
-  padding: 0.15rem 0.25rem;
-  background: transparent;
+  border: 1px solid rgb(253 186 116 / 0.8);
+  border-radius: 0.7rem;
+  padding: 0.45rem 0.7rem;
+  background: #FFF9F2;
   color: #9B111E;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
+  text-align: left;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .pp-suggestion-toggle:hover {
+  border-color: #EA580C;
+  background: #FFE6C7;
   color: #EA580C;
+}
+
+.pp-suggestion-toggle:focus-visible {
+  outline: 2px solid #EA580C;
+  outline-offset: 2px;
 }
 
 .pp-suggestion-chevron {
   display: inline-block;
-  font-size: 1rem;
-  line-height: 1;
+  flex: 0 0 auto;
   transform: rotate(-90deg);
   transition: transform 180ms ease;
 }

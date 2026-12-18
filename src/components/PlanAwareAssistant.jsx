@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { aiTrustAdapter } from '../services/aiTrustServiceAdapter.js';
@@ -523,7 +524,11 @@ export default function PlanAwareAssistant({
             onClick={() => setSuggestionsExpanded((expanded) => !expanded)}
           >
             <span>{getSuggestedQuestionsLabel(activeLanguage)}</span>
-            <span className={`pp-suggestion-chevron${suggestionsExpanded ? ' is-expanded' : ''}`} aria-hidden="true">⌄</span>
+            <ChevronDown
+              className={`pp-suggestion-chevron${suggestionsExpanded ? ' is-expanded' : ''}`}
+              size={17}
+              aria-hidden="true"
+            />
           </button>
           <div
             id="pp-question-chips"
