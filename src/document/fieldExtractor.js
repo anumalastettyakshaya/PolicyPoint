@@ -1,6 +1,6 @@
 const LABELS = {
   insuredName: [
-    'insured full name', 'Name of the Policy Holder', 'life assured name', 'life assured',
+    'insured full name', 'insured name', 'Name of the Policy Holder', 'life assured name', 'life assured',
     'name of life assured', 'policyholder name', 'name of insured', 'policyholder',
     'proposer name', 'customer name', 'name of proposer',
   ],
@@ -29,7 +29,7 @@ const LABELS = {
     'total premium', 'premium',
   ],
   paymentFrequency: [
-    'Mode of Premium Payment', 'premium frequency', 'premium mode', 'payment mode',
+    'Mode of Premium Payment', 'payment frequency', 'premium frequency', 'premium mode', 'payment mode',
     'mode of payment', 'billing frequency',
   ],
   policyStartDate: [
@@ -53,7 +53,7 @@ function isUncertainOcrValue(field, value, confidence, source) {
     return true;
   }
   if (/[\uFFFD]|\?{2,}/.test(value)) return true;
-  if (source === 'ocr' && ['sumAssured', 'premium'].includes(field) && /[ol]/i.test(value.replace(/^(?:rs\.?|inr|?)/i, ''))) {
+  if (source === 'ocr' && ['sumAssured', 'premium'].includes(field) && /[ol]/i.test(value.replace(/^(?:rs\.?|inr)/i, ''))) {
     return true;
   }
   return false;
