@@ -19,6 +19,54 @@ export const POLICY_FIELDS = Object.freeze([
   ['policyStartDate', 'Policy start date'],
 ]);
 
+const FIELD_GUIDANCE = Object.freeze({
+  insuredName: {
+    description: 'Full legal name of the life assured covered under the policy.',
+    whyItMatters: 'Name spelling differences between your records and the policy schedule can delay identity verification during servicing or claims.',
+    mismatchAction: 'Verify the insured name spelling against the policy schedule and government ID, and request an endorsement if misspelled.',
+  },
+  dob: {
+    description: 'Date of birth of the life assured used for age and eligibility verification.',
+    whyItMatters: 'An incorrect date of birth affects age calculation, premium rating, and claim verification.',
+    mismatchAction: 'Recheck the date of birth you entered and compare it with the policy schedule and identity proof.',
+  },
+  nomineeName: {
+    description: 'Person designated to receive policy proceeds in the event of a death claim.',
+    whyItMatters: 'Nominee mismatches or outdated nominee records can delay claim payout and require extra legal documentation.',
+    mismatchAction: 'Verify the nominee details against the policy document and file a nomination update if needed.',
+  },
+  nomineeRelationship: {
+    description: 'Stated relationship between the policyholder and the named nominee.',
+    whyItMatters: 'Relationship discrepancies can trigger additional relationship proof checks during a claim.',
+    mismatchAction: 'Confirm the nominee relationship listed on the policy schedule and update it if inaccurate.',
+  },
+  policyNumber: {
+    description: 'Unique identifier assigned by the insurer to the policy contract.',
+    whyItMatters: 'An incorrect policy number prevents accurate policy lookup and correspondence with the insurer.',
+    mismatchAction: 'Check the policy number on page 1 of your policy schedule and confirm you uploaded the right document.',
+  },
+  sumAssured: {
+    description: 'Guaranteed base cover amount stated on the policy schedule.',
+    whyItMatters: 'A discrepancy in sum assured means expected family protection differs from what is documented in the schedule.',
+    mismatchAction: 'Verify the coverage amount stated in the policy schedule and confirm whether riders or bonuses are listed separately.',
+  },
+  premium: {
+    description: 'Amount payable per instalment to keep the policy active.',
+    whyItMatters: 'Confusion over the premium amount can cause missed or short payments and unintended policy lapse.',
+    mismatchAction: 'Check the modal premium amount and payment frequency on the policy schedule (note base vs GST/rider totals).',
+  },
+  paymentFrequency: {
+    description: 'How often premiums are paid (Annual, Half-Yearly, Quarterly, Monthly, or Single).',
+    whyItMatters: 'Misunderstanding payment frequency can lead to missed due dates and policy lapse outside the grace period.',
+    mismatchAction: 'Verify the payment mode shown in the policy schedule and align your payment reminders.',
+  },
+  policyStartDate: {
+    description: 'Date when policy risk cover commenced.',
+    whyItMatters: 'Start date determines waiting periods, free-look timelines, and the 3-year non-contestability window.',
+    mismatchAction: 'Compare the entered date against the commencement/start date printed on the policy schedule.',
+  },
+});
+
 const MONTHS = {
   jan: '01', january: '01',
   feb: '02', february: '02',
@@ -103,6 +151,7 @@ function isLikelyOcrUncertainty(field, enteredNormalized, extractedNormalized, e
   if (extractedMeta?.uncertain) return true;
   if (typeof extractedMeta?.confidence === 'number' && extractedMeta.confidence < 75) return true;
   if (!enteredNormalized || !extractedNormalized) return false;
+  if (extractedMeta?.source !== 'ocr') return false;
 
   if (normalizeOcrConfusables(enteredNormalized) === normalizeOcrConfusables(extractedNormalized)) {
     return true;
@@ -117,47 +166,67 @@ function isLikelyOcrUncertainty(field, enteredNormalized, extractedNormalized, e
 
 export function comparePolicyFields(enteredFields = {}, extractedFields = {}) {
   return POLICY_FIELDS.map(([key, label]) => {
+    const guidance = FIELD_GUIDANCE[key] ?? {
+      description: `Policy ${label.toLowerCase()} value.`,
+      whyItMatters: 'Differences between your records and the policy document can delay servicing or claims.',
+      mismatchAction: 'Review the original policy and request a correction if the discrepancy is confirmed.',
+    };
     const enteredValue = String(enteredFields[key] ?? '').trim();
     const extracted = extractedFields[key];
     const extractedMeta = typeof extracted === 'object' && extracted ? extracted : null;
     const extractedValue = typeof extracted === 'string' ? extracted : extracted?.value ?? '';
     const enteredNorm = normalizeValue(key, enteredValue);
     const extractedNorm = normalizeValue(key, extractedValue);
+    const page = extractedMeta?.page ?? null;
+    const pageRef = page != null ? ` on page ${page}` : ' in the uploaded document';
+    const confidenceNote = typeof extractedMeta?.confidence === 'number'
+      ? ` (OCR confidence: ${extractedMeta.confidence}%)`
+      : '';
 
     let status;
+    let explanation;
     let nextAction;
 
     if (!extractedValue) {
       status = COMPARISON_STATUSES.NOT_FOUND;
-      nextAction = 'Check the original policy or ask the insurer to confirm this field.';
+      explanation = `${label} could not be found or extracted from the uploaded document. It may use a different label format, appear on another schedule page, or be unreadable.`;
+      nextAction = 'Check the original policy document manually—do not assume the entered value is verified.';
     } else if (!enteredValue) {
       status = COMPARISON_STATUSES.NEEDS_MANUAL_REVIEW;
-      nextAction = 'Entered value was blank while text was found in the document; verify against the original policy.';
+      explanation = `The uploaded document lists "${extractedValue}"${pageRef}, but no value was entered in the form to verify it against.`;
+      nextAction = `Check the original document${pageRef} and enter this field if you want it verified.`;
     } else if (enteredNorm === extractedNorm) {
       if (extractedMeta?.uncertain || (typeof extractedMeta?.confidence === 'number' && extractedMeta.confidence < 75)) {
         status = COMPARISON_STATUSES.NEEDS_MANUAL_REVIEW;
-        nextAction = 'OCR scan confidence is low; confirm this reading against the original policy.';
+        explanation = `Extracted "${extractedValue}"${pageRef}${confidenceNote}, which appears to match "${enteredValue}", but OCR scan confidence is too low to confirm automatically.`;
+        nextAction = `Verify ${label.toLowerCase()} manually against the original document${pageRef}.`;
       } else {
         status = COMPARISON_STATUSES.MATCH;
-        nextAction = 'No discrepancy detected; verify against the original policy.';
+        explanation = `Verified: entered "${enteredValue}" matches the value extracted${pageRef} ("${extractedValue}").`;
+        nextAction = 'No discrepancy detected; keep your records aligned with the original policy.';
       }
     } else if (isLikelyOcrUncertainty(key, enteredNorm, extractedNorm, extractedMeta)) {
       status = COMPARISON_STATUSES.NEEDS_MANUAL_REVIEW;
-      nextAction = 'Uncertain OCR reading or minor text difference detected; verify manually against the original policy.';
+      explanation = `OCR extracted "${extractedValue}"${pageRef}${confidenceNote} versus entered "${enteredValue}". Because scan quality or look-alike characters (such as 0/O or 1/l) may affect OCR, this is flagged for manual verification rather than marked a definite mismatch.`;
+      nextAction = `Inspect ${label.toLowerCase()} directly on the original document${pageRef}.`;
     } else {
       status = COMPARISON_STATUSES.MISMATCH;
-      nextAction = 'Review the original policy and request a correction if the discrepancy is confirmed.';
+      explanation = `Discrepancy found: you entered "${enteredValue}", whereas the document shows "${extractedValue}"${pageRef}.`;
+      nextAction = guidance.mismatchAction;
     }
 
     return {
       key,
       field: label,
+      fieldDescription: guidance.description,
+      whyItMatters: guidance.whyItMatters,
       enteredValue,
       extractedValue,
       status,
-      page: extractedMeta?.page ?? null,
+      page,
       ...(typeof extractedMeta?.confidence === 'number' ? { confidence: extractedMeta.confidence } : {}),
       ...(extractedMeta?.uncertain ? { uncertain: true } : {}),
+      explanation,
       nextAction,
     };
   });
