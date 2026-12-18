@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { detectLanguageFromText, getLanguageMeta } from '../ai/languages.js';
 
 function getRecognitionConstructor() {
   if (typeof window === 'undefined') return null;
   return window.SpeechRecognition ?? window.webkitSpeechRecognition ?? null;
 }
 
-export default function VoiceAssistantControls({ onTranscript }) {
+export default function VoiceAssistantControls({ onTranscript, language = 'en' }) {
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState('');
   const recognitionRef = useRef(null);
   const Recognition = getRecognitionConstructor();
+  const langMeta = getLanguageMeta(language);
 
   useEffect(() => () => {
     recognitionRef.current?.stop();
@@ -21,16 +23,16 @@ export default function VoiceAssistantControls({ onTranscript }) {
       return;
     }
 
-    setMessage('Allow microphone access when your browser asks. Your voice is not saved by PolicyPoint.');
+    setMessage(`Listening in ${langMeta.label} (${langMeta.nativeLabel})… Allow microphone access if prompted.`);
     const recognition = new Recognition();
-    recognition.lang = 'en-IN';
+    recognition.lang = langMeta.bcp47;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript?.trim();
       if (transcript) {
         onTranscript(transcript);
-        setMessage('Voice typed into the question box. Review it, then send.');
+        setMessage(`Voice captured (${langMeta.label}). Review it, then send.`);
       }
     };
     recognition.onerror = (event) => {
@@ -79,23 +81,47 @@ function cleanTextForSpeech(raw) {
     .trim();
 }
 
-export function VoiceReplyControls({ speechText }) {
+function pickMatchingVoice(bcp47) {
+  if (typeof window === 'undefined' || !window.speechSynthesis?.getVoices) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices?.length) return null;
+  const exact = voices.find((v) => v.lang?.toLowerCase() === bcp47.toLowerCase());
+  if (exact) return exact;
+  const prefix = bcp47.split('-')[0].toLowerCase();
+  return voices.find((v) => v.lang?.toLowerCase().startsWith(prefix)) ?? null;
+}
+
+export function VoiceReplyControls({ speechText, language = 'en' }) {
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [voicesReady, setVoicesReady] = useState(0);
 
   useEffect(() => {
-    if (!speechText || muted || typeof window === 'undefined' || !window.speechSynthesis) return;
+    if (typeof window === 'undefined' || !window.speechSynthesis?.addEventListener) return undefined;
+    const onVoicesChanged = () => setVoicesReady((n) => n + 1);
+    window.speechSynthesis.addEventListener('voiceschanged', onVoicesChanged);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', onVoicesChanged);
+  }, []);
+
+  useEffect(() => {
+    if (!speechText || muted || typeof window === 'undefined' || !window.speechSynthesis) return undefined;
     window.speechSynthesis.cancel();
     setPaused(false);
     const spoken = cleanTextForSpeech(speechText);
     if (!spoken) return undefined;
+    const detectedCode = detectLanguageFromText(speechText, language).code;
+    const bcp47 = getLanguageMeta(detectedCode).bcp47;
     const utterance = new SpeechSynthesisUtterance(spoken);
-    utterance.lang = 'en-IN';
+    utterance.lang = bcp47;
+    const matchedVoice = pickMatchingVoice(bcp47);
+    if (matchedVoice) utterance.voice = matchedVoice;
+    // Slightly slower rate so explanations remain clear for all listeners
+    utterance.rate = 0.9;
     utterance.onend = () => setPaused(false);
     utterance.onerror = () => setPaused(false);
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
-  }, [speechText, muted]);
+  }, [speechText, muted, language, voicesReady]);
 
   useEffect(() => () => {
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();

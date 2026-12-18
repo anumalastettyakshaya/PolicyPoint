@@ -11,6 +11,7 @@ async function askPlanChatbot({
   explanationMode,
   history = [],
   assessmentSummary = null,
+  language = 'en',
 }) {
   const trimmed = String(message ?? '').trim();
   if (!trimmed || trimmed.length > MAX_CHAT_MESSAGE_LENGTH) {
@@ -33,6 +34,7 @@ async function askPlanChatbot({
       explanationMode: safeExplanationMode,
       knowledgeBase: officialKnowledgeBase,
       history: safeHistory,
+      language,
     }),
     mode: 'grounded-fallback',
     ...(notice ? { notice } : {}),
@@ -54,6 +56,7 @@ async function askPlanChatbot({
         calculationContext: safeCalculationContext,
         explanationMode: safeExplanationMode,
         history: safeHistory,
+        language,
         ...(assessmentSummary ? { assessmentSummary } : {}),
       }),
     });

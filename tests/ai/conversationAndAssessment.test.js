@@ -1,13 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { answerFromEvidence } from '../../src/ai/answerEngine.js';
+import {
+  answerFromEvidence,
+  createPlanChatService,
+} from '../../src/ai/answerEngine.js';
 import assistantData from '../../src/ai/knowledge-base/assistant-data.json' with { type: 'json' };
 import {
   extractAssessmentFieldsFromText,
   getAssessmentMissingFields,
   getAssessmentNextPrompt,
 } from '../../src/ai/conversationAgent.js';
+import {
+  detectLanguageFromText,
+  expandMultilingualSearchTerms,
+} from '../../src/ai/languages.js';
 import { evaluateWeb } from '../../src/engine/webAdapter.js';
 
 const root = new URL('../../src/ai/knowledge-base/', import.meta.url);
@@ -173,4 +180,94 @@ test('extracts typed and voice assessment inputs, supports corrections, and eval
   assert.equal(evaluated.calculation.existingLifeCover, 0);
   assert.equal(evaluated.calculation.protectionGap, evaluated.calculation.recommendedRequiredCover);
   assert.ok(evaluated.recommendations.length > 0);
+});
+
+test('supports Telugu, Hindi, code-mixed form filling and short follow-up replies', () => {
+  const telugu = extractAssessmentFieldsFromText(
+    'నా వయస్సు 30 సంవత్సరాలు, వార్షిక ఆదాయం 12 లక్షలు, ఇద్దరు ఆధారపడినవారు, నెలవారీ ఖర్చు 45000. పురుషుడు',
+    {},
+    [],
+  );
+  assert.equal(telugu.updates.age, '30');
+  assert.equal(telugu.updates.annualIncome, '1200000');
+  assert.equal(telugu.updates.dependants, '2');
+  assert.equal(telugu.updates.monthlyExpenses, '45000');
+  assert.equal(telugu.updates.gender, 'Male');
+  assert.equal(getAssessmentMissingFields(telugu.mergedForm, 'te').length, 0);
+
+  const hindi = extractAssessmentFieldsFromText(
+    'मेरी उम्र 32 साल है, सालाना आय 15 लाख, दो लोग आश्रित और मासिक खर्च 50000 है, महिला',
+    {},
+    [],
+  );
+  assert.equal(hindi.updates.age, '32');
+  assert.equal(hindi.updates.annualIncome, '1500000');
+  assert.equal(hindi.updates.dependants, '2');
+  assert.equal(hindi.updates.monthlyExpenses, '50000');
+  assert.equal(hindi.updates.gender, 'Female');
+
+  // Step-by-step chaining with short "Two people." answer
+  const c1 = extractAssessmentFieldsFromText('I am 30 years old and earn 12 lakhs annually, Male.', {}, []);
+  assert.equal(c1.updates.age, '30');
+  assert.equal(c1.updates.annualIncome, '1200000');
+  assert.equal(c1.updates.gender, 'Male');
+  const next1 = getAssessmentNextPrompt(c1.mergedForm, c1, 'en');
+  assert.match(next1, /monthly household expenses/i);
+
+  const c2 = extractAssessmentFieldsFromText('₹45,000', c1.mergedForm, [
+    { role: 'assistant', text: next1, mode: 'assessment-assistant' },
+  ]);
+  assert.equal(c2.updates.monthlyExpenses, '45000');
+  const next2 = getAssessmentNextPrompt(c2.mergedForm, c2, 'en');
+  assert.match(next2, /depend/i);
+
+  const c3 = extractAssessmentFieldsFromText('Two people.', c2.mergedForm, [
+    { role: 'assistant', text: next2, mode: 'assessment-assistant' },
+  ]);
+  assert.equal(c3.updates.dependants, '2');
+  assert.equal(getAssessmentMissingFields(c3.mergedForm, 'en').length, 0);
+});
+
+test('detects language switches, expands multilingual search hints, and instructs Gemini in active language', async () => {
+  assert.equal(detectLanguageFromText('టర్మ్ బీమా అంటే ఏమిటి?', 'en').code, 'te');
+  assert.equal(detectLanguageFromText('HLV क्या है?', 'en').code, 'hi');
+  assert.equal(detectLanguageFromText('Telugu lo cheppandi', 'en').code, 'te');
+  assert.match(expandMultilingualSearchTerms('టర్మ్ ప్రీమియం అంటే ఏమిటి?'), /term life insurance.*premium/);
+
+  let capturedInstruction = '';
+  let capturedLanguage = '';
+  const service = createPlanChatService({
+    apiKey: 'test-key',
+    knowledgeBase,
+    fetchImpl: async (_url, options) => {
+      const req = JSON.parse(options.body);
+      capturedInstruction = req.systemInstruction.parts[0].text;
+      const userPayload = JSON.parse(req.contents[0].parts[0].text);
+      capturedLanguage = userPayload.targetLanguage;
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  answer: 'Sum assured అంటే పాలసీలో మీ కుటుంబానికి చెల్లించే హామీ మొత్తం.',
+                  evidenceIds: [userPayload.evidence[0].id],
+                }),
+              }],
+            },
+          }],
+        }),
+      };
+    },
+  });
+
+  const res = await service.askPlanChatbot({
+    message: 'Sum assured అంటే ఏమిటి?',
+    language: 'te',
+  });
+  assert.equal(res.mode, 'gemini-grounded');
+  assert.equal(res.language, 'te');
+  assert.match(capturedInstruction, /Telugu/);
+  assert.match(capturedLanguage, /Telugu/);
 });

@@ -20,6 +20,7 @@ export default function AssessmentPage() {
     recommendations,
     evaluationMeta,
     setChatbotOpen,
+    autoScrollNonce,
   } = useJourney();
 
   const [submitting, setSubmitting] = useState(false);
@@ -33,11 +34,11 @@ export default function AssessmentPage() {
   }, [calculationResult]);
 
   useEffect(() => {
-    if (autoScrollNeeded && calculationResult && resultsRef.current) {
+    if ((autoScrollNeeded || autoScrollNonce > 0) && calculationResult && resultsRef.current) {
       resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
       setAutoScrollNeeded(false);
     }
-  }, [autoScrollNeeded, calculationResult]);
+  }, [autoScrollNeeded, autoScrollNonce, calculationResult]);
 
   // Keep raw string so backspacing never injects an automatic "0"
   const handleChange = (field, value) => {
