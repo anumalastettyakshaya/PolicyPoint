@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import {  Link , useNavigate } from "react-router-dom";
 import { evaluateWeb } from "../engine/webAdapter";
 import {
   ArrowLeft,
@@ -24,6 +24,7 @@ const formatINR = (val) => {
 };
 
 export default function RecommendationsPage() {
+  const navigate = useNavigate();
   const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
 
   const form = useMemo(() => {
@@ -50,12 +51,9 @@ export default function RecommendationsPage() {
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <Link
-          to="/coverage"
-          className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
-        >
+        <button type="button" onClick={() => navigate(-1)} className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange">
           <ArrowLeft className="h-4 w-4" /> Back to Coverage Analysis
-        </Link>
+        </button>
 
         {/* Banner */}
         <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">

@@ -37,7 +37,7 @@ export const ASSESSMENT_OPTIONAL_FINANCIAL_FIELDS = Object.freeze([
   { key: 'usableSavings', label: 'Usable savings & investments' },
   { key: 'affordableMonthlyPremium', label: 'Comfortable monthly premium budget' },
   { key: 'desiredTenure', label: 'Preferred policy term (years)' },
-  { key: 'paymentFrequency', label: 'Preferred payment frequency' },
+  { key: 'paymentFrequency', label: 'Preferred Mode of Premium Payment' },
   { key: 'goals', label: 'Future life goals' },
 ]);
 
@@ -165,15 +165,15 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     fieldsMentioned.push({ key: 'isSmoker', value: false, label: `${label('smoker', 'Smoking status')}: Non-smoker` });
   }
 
-  // 4. Payment frequency
+  // 4. Mode of Premium Payment
   if (/\bhalf[- ]?yearly\b|\bsemi[- ]?annual\b|అర్ధ\s*వార్షిక|अर्धवार्षिक/i.test(lower)) {
-    record('paymentFrequency', 'Half-Yearly', 'Payment frequency: Half-Yearly');
+    record('paymentFrequency', 'Half-Yearly', 'Mode of Premium Payment: Half-Yearly');
   } else if (/\bquarterly\b|త్రైమాసిక|तिमाही/i.test(lower)) {
-    record('paymentFrequency', 'Quarterly', 'Payment frequency: Quarterly');
+    record('paymentFrequency', 'Quarterly', 'Mode of Premium Payment: Quarterly');
   } else if (/\bpay\s+monthly\b|\bmonthly\s+(?:mode|payment|frequency)\b/i.test(lower)) {
-    record('paymentFrequency', 'Monthly', 'Payment frequency: Monthly');
+    record('paymentFrequency', 'Monthly', 'Mode of Premium Payment: Monthly');
   } else if (/\bpay\s+annually\b|\bannual\s+(?:mode|payment|frequency)\b|\byearly\s+(?:mode|payment|frequency)\b/i.test(lower)) {
-    record('paymentFrequency', 'Annual', 'Payment frequency: Annual');
+    record('paymentFrequency', 'Annual', 'Mode of Premium Payment: Annual');
   }
 
   // 5. Annual income (English + Telugu + Hindi + Tenglish + Hinglish)

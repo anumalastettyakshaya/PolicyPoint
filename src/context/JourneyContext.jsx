@@ -37,7 +37,7 @@ const initialAssessment = {
   desiredTenure: 20,
   affordableMonthlyPremium: '',
   paymentFrequency: 'Annual',
-  goals: [], // Connected to customer_goals schema from Member C
+  goals: [{ name: '', targetYear: '', estimatedAmount: '' }], // Connected to customer_goals schema from Member C
   saveConsent: false, // false = "Use once — don't save"
 };
 

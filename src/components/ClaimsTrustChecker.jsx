@@ -4,7 +4,11 @@ import '../styles/aiTrustTools.css';
 
 const EMPTY_FIELDS = {
   insuredName: '',
-  dob: '',
+  age: '',
+  gender: '',
+  tobacco: '',
+  policyName: '',
+  policyTerm: '',
   nomineeName: '',
   nomineeRelationship: '',
   policyNumber: '',
@@ -15,14 +19,18 @@ const EMPTY_FIELDS = {
 };
 
 const FIELD_LABELS = [
-  ['insuredName', 'Insured name'],
-  ['dob', 'Date of birth'],
+  ['insuredName', 'Name of the Policy Holder'],
+  ['age', 'Age'],
+  ['gender', 'Gender'],
+  ['tobacco', 'Tobacco / Smoker Status'],
+  ['policyName', 'Policy Name'],
+  ['policyTerm', 'Policy Term (Years)'],
   ['nomineeName', 'Nominee name'],
   ['nomineeRelationship', 'Nominee relationship'],
   ['policyNumber', 'Fictional policy number'],
   ['sumAssured', 'Sum assured'],
   ['premium', 'Premium'],
-  ['paymentFrequency', 'Payment frequency'],
+  ['paymentFrequency', 'Mode of Premium Payment'],
   ['policyStartDate', 'Policy start date'],
 ];
 
@@ -62,7 +70,7 @@ export default function ClaimsTrustChecker({ service = aiTrustAdapter }) {
     <section className="pp-claims abhaya-card" aria-label="Claims Trust Test">
       <header className="pp-panel-header">
         <div>
-          <span className="pp-eyebrow">LOCAL DOCUMENT CHECK · NO CLAIM DECISION</span>
+          
           <h2>Policy Details &amp; Document Upload</h2>
           <p>Compare sample policy details with text found in a fictional document.</p>
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import {  useParams, Link , useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { catalogue } from "../engine/webAdapter";
 import {
@@ -35,6 +35,7 @@ const formatINR = (val) => {
 };
 
 export default function PlanDetailPage() {
+  const navigate = useNavigate();
   const { productId } = useParams();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -129,12 +130,9 @@ export default function PlanDetailPage() {
     return (
       <div className="min-h-screen bg-[#FFF8F0] px-4 py-20 text-center">
         <p className="text-lg font-extrabold text-abhaya-maroon">Plan not found.</p>
-        <Link
-          to="/explore"
-          className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
-        >
+        <button type="button" onClick={() => navigate(-1)} className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm">
           <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
-        </Link>
+        </button>
       </div>
     );
   }
@@ -147,12 +145,9 @@ export default function PlanDetailPage() {
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-8">
-        <Link
-          to="/explore"
-          className="inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
-        >
+        <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange">
           <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
-        </Link>
+        </button>
 
         {/* 1. HEADER: ONLY THE PLAN NAME */}
         <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
-import { Calendar, CheckCircle2, Mail, UserCheck, Clock } from "lucide-react";
+import { Calendar, CheckCircle2, Mail, UserCheck, Clock, Star } from "lucide-react";
 
 function makeBookingId(email) {
   const cleanPrefix =
@@ -13,14 +13,15 @@ function makeBookingId(email) {
   return `ABH-${cleanPrefix}-${shortCode}`;
 }
 
-function formatLanguages(lang) {
-  if (!lang) return "English";
-  if (Array.isArray(lang)) return lang.join(", ");
-  return String(lang)
-    .replace(/([a-z])([A-Z])/g, "$1, $2")
+function formatList(val, fallback = "") {
+  if (!val) return fallback;
+  if (Array.isArray(val)) return val.filter(Boolean).join(", ") || fallback;
+  return String(val)
+    .replace(/^\{|\}$/g, "")
+    .replace(/"/g, "")
     .replace(/,/g, ", ")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim() || fallback;
 }
 
 function formatSlotLabel(slot) {
@@ -78,7 +79,12 @@ export default function AdvisorsBookingPage() {
     setLoading(true);
     setErrorMsg("");
 
-    const { data: advData, error: advErr } = await supabase.from("advisors").select("*");
+    const { data: advData, error: advErr } = await supabase
+      .from("advisors")
+      .select(
+        "advisor_id, advisor_name, languages, specialisations, consultation_modes, years_experience, rating, review_count, working_days, shift_start, shift_end, lunch_break, email"
+      );
+
     if (advErr) {
       setErrorMsg(advErr.message || "Failed to load advisors.");
       setLoading(false);
@@ -112,7 +118,7 @@ export default function AdvisorsBookingPage() {
   }, []);
 
   const handleBook = async (advisor) => {
-    const advId = advisor.advisor_id || advisor.id;
+    const advId = advisor.advisor_id;
     const slotId = selectedSlot[advId];
     const slot = (slotsByAdvisor[advId] || []).find((s) => s.slot_id === slotId);
     if (!slot) return;
@@ -152,8 +158,8 @@ export default function AdvisorsBookingPage() {
 
     setSelectedSlot((prev) => ({ ...prev, [advId]: null }));
     setBooking({
-      advisorName: advisor.name || advisor.advisor_name || "Advisor",
-      email: advisor.email || advisor.contact_email || "support@abhayabima.in",
+      advisorName: advisor.advisor_name || `Advisor ${advId}`,
+      email: advisor.email || "support@abhayabima.in",
       userEmail,
       time: formatSlotLabel(slot),
       ref: bookingRef,
@@ -210,31 +216,42 @@ export default function AdvisorsBookingPage() {
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {advisors.map((adv) => {
-              const advId = adv.advisor_id || adv.id;
+              const advId = adv.advisor_id;
               const slots = slotsByAdvisor[advId] || [];
+              const specs = formatList(adv.specialisations, "Life Insurance Specialist");
+              const langs = formatList(adv.languages, "English");
+              const modes = formatList(adv.consultation_modes);
+
               return (
                 <div key={advId} className="abhaya-card flex flex-col justify-between p-6">
                   <div>
-                    {/* Name right beside the icon */}
                     <div className="flex items-center gap-2.5">
                       <UserCheck className="h-7 w-7 shrink-0 text-abhaya-orange" />
                       <h2 className="text-xl font-extrabold text-abhaya-maroon">
-                        {adv.name || adv.advisor_name || `Advisor ${advId}`}
+                        {adv.advisor_name || `Advisor ${advId}`}
                       </h2>
                     </div>
 
-                    {/* Specialization on the next line */}
-                    <p className="mt-2 text-sm font-semibold text-abhaya-ink/85">
-                      {adv.specialization ||
-                        adv.specialisation ||
-                        adv.speciality ||
-                        adv.specialty ||
-                        adv.expertise ||
-                        adv.focus_area ||
-                        "Life Insurance Specialist"}
+                    {/* Specialisations right below the advisor name */}
+                    <p className="mt-2 text-sm font-bold text-abhaya-orange">
+                      {specs}
                     </p>
-                    <p className="mt-0.5 text-xs text-abhaya-ink/60">
-                      {formatLanguages(adv.languages || adv.language)}
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-abhaya-ink/70">
+                      {adv.years_experience > 0 && (
+                        <span>{adv.years_experience} yrs exp</span>
+                      )}
+                      {adv.rating > 0 && (
+                        <span className="inline-flex items-center gap-1 font-bold text-abhaya-maroon">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          {adv.rating} ({adv.review_count || 0})
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-1 text-xs text-abhaya-ink/60">
+                      Languages: {langs}
+                      {modes ? ` • ${modes}` : ""}
                     </p>
 
                     <div className="mt-5">

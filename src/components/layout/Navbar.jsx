@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, UserCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -41,7 +41,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
         <Link to={isLoggedIn ? "/explore" : "/"} className="flex items-center gap-2.5">
           <img
             src="/images/logo.png"
-            alt="AbhayaBhima Logo"
+            alt="AbhayaBima Logo"
             className="h-9 w-auto object-contain"
           />
           <div>
@@ -64,7 +64,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
               {t("nav.features", "Features")}
             </a>
             <a href="#why-us" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              {t("nav.whyUs", "Why AbhayaBhima")}
+              {t("nav.whyUs", "Why AbhayaBima")}
             </a>
           </nav>
         )}

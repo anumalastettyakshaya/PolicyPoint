@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import {  Link , useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,7 @@ const formatINR = (val) =>
   }).format(Math.round(Number(val) || 0));
 
 export default function CoverageResultsPage() {
+  const navigate = useNavigate();
   const { calculationResult } = useJourney();
   const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
 
@@ -73,12 +74,9 @@ export default function CoverageResultsPage() {
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl">
         {/* Back link */}
-        <Link
-          to="/assess"
-          className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
-        >
+        <button type="button" onClick={() => navigate(-1)} className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange">
           <ArrowLeft className="h-4 w-4" /> Edit My Details
-        </Link>
+        </button>
 
         {/* Banner */}
         <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
