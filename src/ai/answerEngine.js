@@ -1,5 +1,6 @@
 import { findNamedProducts, retrieveEvidence, sanitizeCalculationContext } from './retriever.js';
 import { buildPlanChatSystemInstruction, buildPlanChatUserPrompt } from './promptTemplates/planChatPrompt.js';
+import { resolveConversationContext } from './conversationAgent.js';
 
 const CLAIMS_OUTCOME_PATTERN = /\b(will\s+(?:my|the)\s+claim|is\s+my\s+claim|claim\s+(?:be\s+)?(?:approved|accepted|paid|settled|rejected)|(?:guarantee|guaranteed)\s+(?:a\s+)?claim|will\s+(?:the\s+)?insurer\s+pay)\b/i;
 const PREMIUM_PATTERN = /\b(?:premium\s+(?:amount|cost|quote|rate)|how\s+much\s+(?:is|will|do)\s+(?:a|the)?\s*premium|(?:monthly|annual|modal|total|base)\s+premium|what(?:'s| is)\s+(?:my|the|a)?\s*(?:total|base|monthly|annual|modal)?\s*premium|my\s+(?:total|base|monthly|annual|modal)?\s*premium|what\s+premium\s+will\s+i\s+pay)\b/i;
@@ -35,9 +36,13 @@ export function isSimpleClosing(message) {
 
 function stripMarkup(value) {
   return String(value ?? '')
+    .replace(/\r\n/g, '\n')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/\s+/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -97,17 +102,36 @@ function fallbackAnswer(evidence, explanationMode, question = '') {
   if (first.kind === 'product') {
     const uniqueSources = [...new Set(evidence.slice(0, 8).map((fact) => fact.source))];
     if (uniqueSources.length > 1) {
+      const grouped = new Map();
+      for (const fact of evidence.slice(0, 8)) {
+        const planName = fact.productName ?? fact.source.match(/:\s*(.+)$/)?.[1] ?? 'Plan';
+        const [, label = 'Detail', detail = ''] = fact.text.match(/^([^:]+):\s*(.*)$/) ?? [];
+        if (!grouped.has(planName)) grouped.set(planName, {});
+        grouped.get(planName)[label] = conciseText(detail, 140).replace(/\|/g, '/');
+      }
+      if (COMPARISON_PATTERN.test(question) && grouped.size >= 2) {
+        const tableHeader = '| Sample Plan | Key Highlights |';
+        const tableDivider = '| --- | --- |';
+        const tableRows = [...grouped.entries()].map(([planName, fields]) => {
+          const highlights = Object.entries(fields)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join('; ')
+            .replace(/\|/g, '/');
+          return `| ${planName} | ${highlights} |`;
+        });
+        return `Here is a side-by-side comparison from the sample product details:\n${[tableHeader, tableDivider, ...tableRows].join('\n')}`;
+      }
       return evidence.slice(0, 8).map((fact) => {
         const planName = fact.productName ?? fact.source.match(/:\s*(.+)$/)?.[1] ?? 'Plan';
         const [, label = 'Plan detail', detail = ''] = fact.text.match(/^([^:]+):\s*(.*)$/) ?? [];
-        return `${planName} — ${label}: ${conciseText(detail, 200)}`;
+        return `• ${planName} — ${label}: ${conciseText(detail, 200)}`;
       }).join('\n');
     }
     const productName = first.source.match(/:\s*(.+)$/)?.[1];
     const productFacts = facts.map((fact) => {
       if (fact.kind !== 'product') return conciseText(fact.text, 420);
       const [, label = 'Plan detail', detail = ''] = fact.text.match(/^([^:]+):\s*(.*)$/) ?? [];
-      return `${label}: ${conciseText(detail, 260)}`;
+      return `• ${label}: ${conciseText(detail, 260)}`;
     });
     return `${productName ? `For ${productName} (fictional sample plan):\n` : ''}${productFacts.join('\n')}`;
   }
@@ -130,14 +154,31 @@ export function answerFromEvidence({
   explanationMode,
   knowledgeBase,
   evidenceIds,
+  history = [],
 }) {
-  const question = String(message ?? '').trim();
-  if (!question) {
+  const rawQuestion = String(message ?? '').trim();
+  if (!rawQuestion) {
     return {
       answer: 'Ask about a catalogue product, a glossary term, or a provided coverage calculation.',
       citations: [],
     };
   }
+
+  const convo = resolveConversationContext({
+    message: rawQuestion,
+    selectedProductId,
+    history,
+    knowledgeBase,
+  });
+  if (convo.handled) {
+    return {
+      answer: convo.answer,
+      citations: convo.citations ?? [],
+    };
+  }
+
+  const question = convo.effectiveMessage ?? rawQuestion;
+  const resolvedProductId = convo.inferredProductId ?? selectedProductId ?? null;
 
   if (isSimpleGreeting(question)) {
     return {
@@ -208,7 +249,7 @@ export function answerFromEvidence({
     };
   }
 
-  const context = sanitizeCalculationContext(calculationContext, selectedProductId);
+  const context = sanitizeCalculationContext(calculationContext, resolvedProductId);
   const hasProvidedPremium = context?.premiumSource === 'premium_rates.csv' && (
     (typeof context.premium === 'number' && Number.isFinite(context.premium))
     || (typeof context.annualPremium === 'number' && Number.isFinite(context.annualPremium))
@@ -244,7 +285,7 @@ export function answerFromEvidence({
     if (RATE_TABLE_PATTERN.test(question)) {
       const rateEvidence = retrieveEvidence({
         question,
-        selectedProductId,
+        selectedProductId: resolvedProductId,
         calculationContext,
         knowledgeBase,
       }).filter((fact) => fact.source === 'Sample data: premium_rates.csv');
@@ -291,8 +332,8 @@ export function answerFromEvidence({
   }
 
   const productContext = Boolean(namedProductInQuestion)
-    || (selectedProductId
-      ? knowledgeBase?.products?.some((product) => product.product_id === selectedProductId)
+    || (resolvedProductId
+      ? knowledgeBase?.products?.some((product) => product.product_id === resolvedProductId)
       : false);
   const asksForSpecificPlan = /\b(?:this|that|the)\s+(?:plan|policy|product)\b/i.test(question)
     && /\b(cover|benefit|feature|term|eligib|exclusion|premium|detail|payout)\b/i.test(question);
@@ -327,7 +368,7 @@ export function answerFromEvidence({
 
   const retrieved = retrieveEvidence({
     question,
-    selectedProductId,
+    selectedProductId: resolvedProductId,
     calculationContext: context,
     knowledgeBase,
   });
@@ -369,7 +410,7 @@ export function createPlanChatService({
   knowledgeBase,
   onProviderError = () => {},
 } = {}) {
-  async function requestGemini({ modelName, message, candidates, explanationMode }) {
+  async function requestGemini({ modelName, message, candidates, explanationMode, history, assessmentSummary }) {
     const response = await fetchImpl(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
       {
@@ -388,12 +429,14 @@ export function createPlanChatService({
                 question: message,
                 candidates,
                 explanationMode,
+                history,
+                assessmentSummary,
               }),
             }],
           }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
         }),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(6500),
       },
     );
     if (!response.ok) {
@@ -416,12 +459,29 @@ export function createPlanChatService({
       const explanationMode = ['beginner', 'experienced'].includes(input?.explanationMode)
         ? input.explanationMode
         : undefined;
-      const base = {
+      const history = Array.isArray(input?.history) ? input.history.slice(-12) : [];
+      const convo = resolveConversationContext({
         message,
         selectedProductId: input.selectedProductId ?? null,
-        calculationContext: sanitizeCalculationContext(input.calculationContext, input.selectedProductId ?? null),
+        history,
+        knowledgeBase,
+      });
+      if (convo.handled) {
+        return {
+          answer: convo.answer,
+          citations: convo.citations ?? [],
+          mode: 'grounded-fallback',
+        };
+      }
+
+      const resolvedProductId = convo.inferredProductId ?? input.selectedProductId ?? null;
+      const base = {
+        message: convo.effectiveMessage ?? message,
+        selectedProductId: resolvedProductId,
+        calculationContext: sanitizeCalculationContext(input.calculationContext, resolvedProductId),
         explanationMode,
         knowledgeBase,
+        history,
       };
       const fallback = answerFromEvidence(base);
       const fallbackResponse = (notice) => ({
@@ -451,7 +511,7 @@ export function createPlanChatService({
       }
 
       const candidates = retrieveEvidence({
-        question: message,
+        question: base.message,
         selectedProductId: base.selectedProductId,
         calculationContext: base.calculationContext,
         knowledgeBase: base.knowledgeBase,
@@ -469,9 +529,11 @@ export function createPlanChatService({
         try {
           const payload = await requestGemini({
             modelName: modelsToTry[index],
-            message,
+            message: base.message,
             candidates,
             explanationMode,
+            history,
+            assessmentSummary: input?.assessmentSummary ?? null,
           });
           const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
           const generated = JSON.parse(text);
@@ -481,7 +543,7 @@ export function createPlanChatService({
             : [];
           const selectedEvidence = candidates.filter((item) => selectedIds.includes(item.id));
           const answer = typeof generated?.answer === 'string' ? stripMarkup(generated.answer) : '';
-          if (!answer || answer.length > 900 || selectedIds.length === 0
+          if (!answer || answer.length > 1600 || selectedIds.length === 0
             || hasUnsupportedNumbers(answer, selectedEvidence)) {
             return fallbackResponse();
           }

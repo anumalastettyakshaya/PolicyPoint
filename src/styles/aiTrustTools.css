@@ -152,6 +152,62 @@
   margin-bottom: 0;
 }
 
+.pp-message-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pp-message-blocks p {
+  margin: 0;
+}
+
+.pp-chat-list {
+  margin: 0.15rem 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pp-table-wrap {
+  overflow-x: auto;
+  margin: 0.25rem 0;
+  border: 1px solid rgb(253 186 116 / 0.7);
+  border-radius: 0.65rem;
+  background: #FFF9F2;
+}
+
+.pp-chat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+  text-align: left;
+}
+
+.pp-chat-table th {
+  background: #FFE6C7;
+  color: #9B111E;
+  font-weight: 800;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid rgb(253 186 116 / 0.7);
+}
+
+.pp-chat-table td {
+  padding: 0.4rem 0.55rem;
+  border-top: 1px solid rgb(253 186 116 / 0.4);
+  vertical-align: top;
+}
+
+.pp-inline-actions {
+  margin-top: 0.65rem;
+}
+
+.pp-inline-actions .pp-primary-btn {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.76rem;
+}
+
 .pp-message-assistant {
   align-self: flex-start;
   background: #ffffff;
