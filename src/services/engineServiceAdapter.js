@@ -56,4 +56,5 @@ export const engineServiceAdapter = {
   },
 };
 
+export const engineAdapter = engineServiceAdapter;
 export default engineServiceAdapter;
