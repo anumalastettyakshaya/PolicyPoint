@@ -36,7 +36,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-abhaya-peach/50 bg-[#FFF5E8]/95 backdrop-blur-md">
+    <header translate="no" className="notranslate sticky top-0 z-50 w-full border-b border-abhaya-peach/50 bg-[#FFF5E8]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5 sm:px-8">
         <Link to={isLoggedIn ? "/explore" : "/"} className="flex items-center gap-2.5">
           <img
@@ -48,7 +48,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
             <span translate="no" className="notranslate text-xl font-extrabold tracking-tight text-abhaya-maroon">
               Abhaya<span className="text-abhaya-orange">Bhima</span>
             </span>
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-abhaya-ink/55">
+            <p className="text-[9px] font-bold uppercase tracking-normal text-abhaya-ink/55">
               {t("nav.tagline", "Life Insurance Clarity")}
             </p>
           </div>
@@ -83,7 +83,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
                 <Link
                   key={tab.to}
                   to={tab.to}
-                  className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold leading-relaxed transition ${
                     active
                       ? "bg-abhaya-maroon text-white shadow-sm"
                       : "text-abhaya-ink/80 hover:bg-abhaya-cream hover:text-abhaya-maroon"
@@ -141,3 +141,4 @@ export default function Navbar({ passportName, onOpenPassport }) {
     </header>
   );
 }
+
