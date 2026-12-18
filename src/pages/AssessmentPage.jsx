@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, ArrowRight } from "lucide-react";
+import { Plus, Trash2, ArrowRight, AlertCircle } from "lucide-react";
 
 const STORAGE_KEY = "abhaya_assessment_form";
 
@@ -17,15 +17,24 @@ const EMPTY_FORM = {
   gender: "",
   paymentFrequency: "Annual",
   isSmoker: false,
-  goals: [
-    { name: "", targetYear: "", estimatedAmount: "" },
-  ],
+  goals: [{ name: "", targetYear: "", estimatedAmount: "" }],
 };
+
+const REQUIRED_FIELDS = [
+  { key: "age", label: "Age (Years)", placeholder: "e.g. 30" },
+  { key: "dependants", label: "Number of Dependants", placeholder: "e.g. 2" },
+  { key: "annualIncome", label: "Annual Income (₹)", placeholder: "e.g. 1200000" },
+  { key: "monthlyExpenses", label: "Monthly Expenses (₹)", placeholder: "e.g. 45000" },
+  { key: "existingCover", label: "Existing Life Cover (₹)", placeholder: "e.g. 2500000" },
+  { key: "outstandingLoans", label: "Outstanding Loans (₹)", placeholder: "e.g. 3500000" },
+  { key: "usableSavings", label: "Usable Savings (₹)", placeholder: "e.g. 800000" },
+  { key: "desiredTenure", label: "Desired Tenure (Years)", placeholder: "e.g. 20" },
+  { key: "affordableMonthlyPremium", label: "Affordable Monthly Premium (₹)", placeholder: "e.g. 2500" },
+];
 
 export default function AssessmentPage() {
   const navigate = useNavigate();
 
-  // Load saved values if the user comes back; otherwise start completely blank
   const [form, setForm] = useState(() => {
     try {
       const saved = sessionStorage.getItem(STORAGE_KEY);
@@ -35,15 +44,21 @@ export default function AssessmentPage() {
     }
   });
 
-  // Save on every change so coming back never resets to default values
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+
   useEffect(() => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(form));
   }, [form]);
 
-  // Keep raw string so backspacing never injects an automatic "0"
   const handleChange = (field, value) => {
     if (value !== "" && !/^\d*\.?\d*$/.test(value)) return;
     setForm((prev) => ({ ...prev, [field]: value }));
+    // Clear error for this field as soon as user starts typing
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: false }));
+      setFormError("");
+    }
   };
 
   const handleGoalChange = (index, field, value) => {
@@ -68,6 +83,29 @@ export default function AssessmentPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
+    // Check every required financial profile field
+    const newErrors = {};
+    const missingLabels = [];
+
+    REQUIRED_FIELDS.forEach(({ key, label }) => {
+      if (String(form[key] ?? "").trim() === "") {
+        newErrors[key] = true;
+        missingLabels.push(label);
+      }
+    });
+
+    if (missingLabels.length > 0) {
+      setErrors(newErrors);
+      setFormError(
+        `Please enter your details first before calculating your coverage gap. Missing: ${missingLabels.join(", ")}.`
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    setErrors({});
+    setFormError("");
     navigate("/coverage");
   };
 
@@ -78,31 +116,29 @@ export default function AssessmentPage() {
           <div className="bg-abhaya-maroon p-8 text-white">
             <h1 className="text-3xl font-extrabold">Tell Us About Your Family & Goals</h1>
             <p className="mt-1 text-sm text-abhaya-cream/90">
-              Enter your details below to calculate your exact Human Life Value and protection gap.
+              All fields in your financial profile are required to calculate your exact coverage gap.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-8 p-8">
+          <form onSubmit={handleSubmit} noValidate className="space-y-8 p-8">
+            {/* Validation Error Banner */}
+            {formError && (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-semibold text-red-700">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             {/* Personal & Financial Profile */}
             <div>
               <h2 className="mb-4 text-sm font-extrabold uppercase tracking-wider text-abhaya-maroon">
-                1. Your Financial Profile
+                1. Your Financial Profile <span className="text-red-600">*</span>
               </h2>
               <div className="grid gap-5 sm:grid-cols-3">
-                {[
-                  { key: "age", label: "Age (Years)", placeholder: "e.g. 30" },
-                  { key: "dependants", label: "Number of Dependants", placeholder: "e.g. 2" },
-                  { key: "annualIncome", label: "Annual Income (₹)", placeholder: "e.g. 1200000" },
-                  { key: "monthlyExpenses", label: "Monthly Expenses (₹)", placeholder: "e.g. 45000" },
-                  { key: "existingCover", label: "Existing Life Cover (₹)", placeholder: "e.g. 2500000" },
-                  { key: "outstandingLoans", label: "Outstanding Loans (₹)", placeholder: "e.g. 3500000" },
-                  { key: "usableSavings", label: "Usable Savings (₹)", placeholder: "e.g. 800000" },
-                  { key: "desiredTenure", label: "Desired Tenure (Years)", placeholder: "e.g. 20" },
-                  { key: "affordableMonthlyPremium", label: "Affordable Monthly Premium (₹)", placeholder: "e.g. 2500" },
-                ].map(({ key, label, placeholder }) => (
+                {REQUIRED_FIELDS.map(({ key, label, placeholder }) => (
                   <div key={key}>
                     <label className="mb-1.5 block text-xs font-bold uppercase text-abhaya-maroon">
-                      {label}
+                      {label} <span className="text-red-600">*</span>
                     </label>
                     <input
                       type="text"
@@ -110,19 +146,26 @@ export default function AssessmentPage() {
                       value={form[key]}
                       onChange={(e) => handleChange(key, e.target.value)}
                       placeholder={placeholder}
-                      className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:border-abhaya-orange focus:outline-none"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none ${
+                        errors[key]
+                          ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                          : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
+                      }`}
                     />
+                    {errors[key] && (
+                      <p className="mt-1 text-[11px] font-bold text-red-600">Required</p>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Life Goals Section with Clear Headings */}
+            {/* Life Goals Section */}
             <div className="rounded-2xl border border-abhaya-peach/60 bg-[#FFF9F2] p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-extrabold uppercase tracking-wider text-abhaya-maroon">
-                    2. Future Life Goals
+                    2. Future Life Goals (Optional)
                   </h2>
                   <p className="text-xs text-abhaya-ink/70">
                     Add major upcoming expenses you want your life cover to protect (education, marriage, home, retirement).
@@ -137,7 +180,6 @@ export default function AssessmentPage() {
                 </button>
               </div>
 
-              {/* Column Headings */}
               <div className="mb-2 hidden grid-cols-12 gap-3 px-1 text-[11px] font-extrabold uppercase tracking-wide text-abhaya-maroon sm:grid">
                 <span className="col-span-5">Goal Name (What is it for?)</span>
                 <span className="col-span-3">Target Year (When?)</span>
