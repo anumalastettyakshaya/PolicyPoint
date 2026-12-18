@@ -111,5 +111,86 @@ test('marks uncertain OCR readings and low-confidence pages as NEEDS MANUAL REVI
   assert.equal(rows.find((row) => row.key === 'policyNumber').status, 'NEEDS MANUAL REVIEW');
   assert.equal(rows.find((row) => row.key === 'nomineeName').status, 'NEEDS MANUAL REVIEW');
   assert.equal(report.manualReviewFields.length, 3);
+  assert.equal(report.overallStatus, 'REVIEW_REQUIRED');
   assert.match(report.ocrWarning, /OCR scan confidence is low/i);
+});
+
+test('Case A: produces ALL_MATCHED summary with field descriptions and no-claim disclaimer', () => {
+  const sampleFields = {
+    insuredName: 'Aarav Sample',
+    dob: '1992-08-14',
+    nomineeName: 'Kavya Sample',
+    nomineeRelationship: 'Spouse',
+    policyNumber: 'POL-SAMPLE-001',
+    sumAssured: '10000000',
+    premium: '15000',
+    paymentFrequency: 'Annual',
+    policyStartDate: '2024-01-15',
+  };
+  const extracted = extractPolicyFields([
+    {
+      pageNumber: 1,
+      source: 'pdf-text',
+      confidence: 100,
+      text: [
+        'Insured Name: Aarav Sample',
+        'Date of Birth: 14 Aug 1992',
+        'Nominee Name: Kavya Sample',
+        'Nominee Relationship: Spouse',
+        'Policy Number: POL-SAMPLE-001',
+        'Sum Assured: Rs. 1,00,00,000/-',
+        'Annual Premium: INR 15,000',
+        'Payment Frequency: Annual',
+        'Policy Start Date: 15/01/2024',
+      ].join('\n'),
+    },
+  ]);
+
+  const rows = comparePolicyFields(sampleFields, extracted);
+  const report = buildClaimsTrustReport(rows, { pages: [{ pageNumber: 1, source: 'pdf-text', text: 'all fields' }] });
+
+  assert.equal(report.overallStatus, 'ALL_MATCHED');
+  assert.equal(report.summary.matchCount, 9);
+  assert.equal(report.summary.mismatchCount, 0);
+  assert.match(report.overallTitle, /All 9 entered policy details match/i);
+  assert.match(report.overallExplanation, /not represent approval of an insurance claim/i);
+  assert.ok(report.fields.every((row) => row.fieldDescription && row.explanation && row.status === 'MATCH'));
+});
+
+test('Case B: flags clean PDF mismatches clearly with whyItMatters and practical next steps', () => {
+  const extracted = extractPolicyFields([
+    {
+      pageNumber: 2,
+      source: 'pdf-text',
+      confidence: 100,
+      text: [
+        'Nominee Name: Riya Sample',
+        'Policy Number: POL-1002',
+        'Sum Assured: Rs. 50,00,000',
+      ].join('\n'),
+    },
+  ]);
+
+  const rows = comparePolicyFields(
+    {
+      nomineeName: 'Kiran Sample',
+      policyNumber: 'POL-1001',
+      sumAssured: '10000000',
+    },
+    extracted,
+  );
+  const report = buildClaimsTrustReport(rows, { pages: [{ pageNumber: 2, source: 'pdf-text', text: 'nominee' }] });
+
+  const nomineeRow = rows.find((r) => r.key === 'nomineeName');
+  const policyNoRow = rows.find((r) => r.key === 'policyNumber');
+  const saRow = rows.find((r) => r.key === 'sumAssured');
+
+  assert.equal(nomineeRow.status, 'MISMATCH');
+  assert.equal(policyNoRow.status, 'MISMATCH');
+  assert.equal(saRow.status, 'MISMATCH');
+  assert.match(nomineeRow.explanation, /Kiran Sample.*Riya Sample/i);
+  assert.match(nomineeRow.nextAction, /Verify the nominee details/i);
+  assert.ok(nomineeRow.whyItMatters.length > 20);
+  assert.equal(report.overallStatus, 'MISMATCHES_FOUND');
+  assert.equal(report.summary.mismatchCount, 3);
 });
