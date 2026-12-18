@@ -70,14 +70,29 @@ export default function VoiceAssistantControls({ onTranscript }) {
   );
 }
 
+function cleanTextForSpeech(raw) {
+  return String(raw ?? '')
+    .replace(/\|[\s-]+\|/g, ' ')
+    .replace(/\|/g, ', ')
+    .replace(/[•]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function VoiceReplyControls({ speechText }) {
   const [muted, setMuted] = useState(true);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!speechText || muted || typeof window === 'undefined' || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(speechText);
+    setPaused(false);
+    const spoken = cleanTextForSpeech(speechText);
+    if (!spoken) return undefined;
+    const utterance = new SpeechSynthesisUtterance(spoken);
     utterance.lang = 'en-IN';
+    utterance.onend = () => setPaused(false);
+    utterance.onerror = () => setPaused(false);
     window.speechSynthesis.speak(utterance);
     return () => window.speechSynthesis.cancel();
   }, [speechText, muted]);
@@ -86,8 +101,20 @@ export function VoiceReplyControls({ speechText }) {
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }, []);
 
+  function togglePause() {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    if (paused) {
+      window.speechSynthesis.resume();
+      setPaused(false);
+    } else if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      setPaused(true);
+    }
+  }
+
   function stopSpeaking() {
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    setPaused(false);
   }
 
   return (
@@ -96,10 +123,22 @@ export function VoiceReplyControls({ speechText }) {
         type="button"
         className="pp-icon-button pp-speech-button"
         aria-pressed={!muted}
-        onClick={() => setMuted((value) => !value)}
+        onClick={() => {
+          setMuted((value) => !value);
+          setPaused(false);
+        }}
       >
         {muted ? 'Read aloud' : 'Mute'}
       </button>
+      {!muted && (
+        <button
+          type="button"
+          className="pp-icon-button pp-speech-button"
+          onClick={togglePause}
+        >
+          {paused ? 'Resume' : 'Pause'}
+        </button>
+      )}
       <button type="button" className="pp-icon-button pp-speech-button" onClick={stopSpeaking}>Stop audio</button>
       {typeof window !== 'undefined' && !window.speechSynthesis && (
         <p className="pp-status">Text-to-speech is unsupported in this browser.</p>
