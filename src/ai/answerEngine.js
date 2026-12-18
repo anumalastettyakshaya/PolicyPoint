@@ -77,6 +77,15 @@ function fallbackAnswer(evidence, explanationMode, question = '', language = 'en
   const first = facts[0];
   if (first.kind === 'glossary') {
     const firstTerm = stripMarkup(first.term ?? '').toLowerCase();
+    const asksHlvPracticalUse = firstTerm.includes('human life value')
+      && (/\b(?:use|useful|important|help|decide|family|next)\b/i.test(question)
+        || /(?:मेरे परिवार के लिए यह क्यों महत्वपूर्ण है|इसका क्या उपयोग है|यह मेरी मदद कैसे करता है|నా కుటుంబానికి ఇది ఎందుకు ముఖ్యం|దీని ఉపయోగం ఏమిటి|ఇది నాకు ఎలా సహాయపడుతుంది)/u.test(question));
+    if (asksHlvPracticalUse && language === 'hi') {
+      return 'HLV उपयोगी है क्योंकि यह परिवार को मिलने वाली भविष्य की आय का आज के मूल्य में अनुमान देता है। इससे जीवन बीमा कवर पर चर्चा के लिए आय-आधारित मानक मिलता है, लेकिन यह स्वयं पॉलिसी कोट या अंतिम सिफारिश नहीं है। इसकी तुलना Needs Approach से करें और आकलन के इनपुट जाँचें।';
+    }
+    if (asksHlvPracticalUse && language === 'te') {
+      return 'HLV ఉపయోగకరమైనది, ఎందుకంటే కుటుంబానికి భవిష్యత్తులో అందే ఆదాయాన్ని నేటి విలువగా అంచనా వేస్తుంది. ఇది జీవిత బీమా కవర్ గురించి చర్చించడానికి ఆదాయ-ఆధారిత ప్రమాణం; కానీ ఇది ఒక్కటే పాలసీ కోట్ లేదా తుది సిఫార్సు కాదు. దీన్ని Needs Approach‌తో పోల్చి, అంచనా వివరాలను పరిశీలించండి.';
+    }
     const localizedGlossary = language !== 'en' ? getLocalizedGlossaryExplanation(firstTerm, language) : null;
     if (localizedGlossary) return localizedGlossary;
     if (facts.length > 1 && firstTerm !== 'premium'
@@ -90,6 +99,11 @@ function fallbackAnswer(evidence, explanationMode, question = '', language = 'en
     const term = stripMarkup(first.term ?? '').toLowerCase();
     const detail = stripMarkup(first.text.replace(/^[^:]+:\s*/, ''));
     if (term.includes('human life value')) {
+      if (/\b(?:use|useful|important|help|decide|family|next)\b/i.test(question)) {
+        return explanationMode === 'experienced'
+          ? 'HLV provides an income-based present-value benchmark for family-supporting income. Compare it with the Needs Approach and the existing engine results; it is an estimate based on assumptions, not a standalone quote or final cover recommendation.'
+          : 'HLV is useful because it turns the income a person may contribute to their family into a present-value estimate. It gives one transparent benchmark for discussing cover, but it is not a quote or a final recommendation by itself. Compare it with the Needs Approach and review the assessment inputs.';
+      }
       return explanationMode === 'experienced'
         ? 'HLV estimates required cover as the present value of future family-supporting income minus personal expenses, based on chosen assumptions.'
         : 'HLV estimates cover from the income an earner would have contributed to their family. It uses the estimated value of future family-supporting income, after personal expenses; results depend on the assumptions used.';
@@ -227,7 +241,9 @@ export function answerFromEvidence({
 
   const expandedQuestion = expandMultilingualSearchTerms(convo.effectiveMessage ?? rawQuestion);
   const question = expandedQuestion;
-  const resolvedProductId = convo.inferredProductId ?? selectedProductId ?? null;
+  const resolvedProductId = convo.followUpTopic?.kind === 'general'
+    ? null
+    : convo.inferredProductId ?? selectedProductId ?? null;
 
   if (isSimpleGreeting(rawQuestion)) {
     return {
@@ -556,7 +572,9 @@ export function createPlanChatService({
         };
       }
 
-      const resolvedProductId = convo.inferredProductId ?? input.selectedProductId ?? null;
+      const resolvedProductId = convo.followUpTopic?.kind === 'general'
+        ? null
+        : convo.inferredProductId ?? input.selectedProductId ?? null;
       const searchQuestion = expandMultilingualSearchTerms(convo.effectiveMessage ?? message);
       const calculationContext = sanitizeCalculationContext(input.calculationContext, resolvedProductId);
       const intentResult = classifyChatIntent({
@@ -716,7 +734,7 @@ export function createPlanChatService({
         try {
           const payload = await requestGemini({
             modelName: modelsToTry[index],
-            message,
+            message: convo.effectiveMessage ?? message,
             intent: intentResult.intent,
             candidates,
             explanationMode,

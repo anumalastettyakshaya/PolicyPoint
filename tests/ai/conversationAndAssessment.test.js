@@ -19,6 +19,7 @@ import {
   isAssessmentStartMessage,
   isAssessmentUpdateMessage,
   isPersonalizedCalculationQuestion,
+  resolveConversationContext,
 } from '../../src/ai/conversationAgent.js';
 import {
   detectLanguageFromText,
@@ -84,9 +85,27 @@ test('resolves product follow-up questions across turns using conversation histo
     history,
     knowledgeBase,
   });
-
   assert.match(followUp.answer, /Suicide within 12 months/i);
   assert.ok(followUp.citations.some((c) => c.includes('PRD-X4CBUF')));
+});
+
+test('resolves short follow-ups against the immediately preceding HLV answer in English, Hindi, and Telugu', () => {
+  const history = [
+    { role: 'user', text: 'What is HLV?' },
+    { role: 'assistant', text: 'Human Life Value (HLV) estimates the present value of income that may support a family.' },
+  ];
+  const followUps = [
+    { message: "What's the use?", label: 'Human Life Value (HLV)' },
+    { message: 'मेरे परिवार के लिए यह क्यों महत्वपूर्ण है?', label: 'Human Life Value (HLV)' },
+    { message: 'నా కుటుంబానికి ఇది ఎందుకు ముఖ్యం?', label: 'Human Life Value (HLV)' },
+  ];
+
+  for (const { message, label } of followUps) {
+    const resolved = resolveConversationContext({ message, history, knowledgeBase });
+    assert.equal(resolved.followUpTopic?.kind, 'general');
+    assert.match(resolved.effectiveMessage, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(resolved.effectiveMessage, new RegExp(message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
 });
 
 test('extracts typed and voice assessment inputs, supports corrections, and evaluates with real engine', () => {

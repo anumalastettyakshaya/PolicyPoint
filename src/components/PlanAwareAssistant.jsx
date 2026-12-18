@@ -20,6 +20,7 @@ import {
 import {
   detectLanguageFromText,
   getSuggestedQuestions,
+  getSuggestedQuestionsLabel,
   getLocalizedCopy,
 } from '../ai/languages.js';
 import { getNavigationTarget, isAllowedNavigationTarget } from '../ai/chatIntent.js';
@@ -159,6 +160,7 @@ export default function PlanAwareAssistant({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [spokenResponse, setSpokenResponse] = useState('');
+  const [suggestionsExpanded, setSuggestionsExpanded] = useState(true);
   const [error, setError] = useState('');
   const messagesEndRef = useRef(null);
 
@@ -512,13 +514,39 @@ export default function PlanAwareAssistant({
       </div>
 
       <div className="pp-assistant-composer notranslate">
-        <div className="pp-question-chips">
-          {suggestedQuestions.map((question) => (
-            <button type="button" key={question} onClick={() => sendMessage(question)} disabled={sending}>
-              {question}
-            </button>
-          ))}
-        </div>
+        <section className="pp-suggestion-section" aria-label={getSuggestedQuestionsLabel(activeLanguage)}>
+          <button
+            type="button"
+            className="pp-suggestion-toggle"
+            aria-expanded={suggestionsExpanded}
+            aria-controls="pp-question-chips"
+            onClick={() => setSuggestionsExpanded((expanded) => !expanded)}
+          >
+            <span>{getSuggestedQuestionsLabel(activeLanguage)}</span>
+            <span className={`pp-suggestion-chevron${suggestionsExpanded ? ' is-expanded' : ''}`} aria-hidden="true">⌄</span>
+          </button>
+          <div
+            id="pp-question-chips"
+            className={`pp-question-chips-panel${suggestionsExpanded ? ' is-expanded' : ''}`}
+            aria-hidden={!suggestionsExpanded}
+          >
+            <div className="pp-question-chips-panel-inner">
+              <div className="pp-question-chips">
+                {suggestedQuestions.map((question) => (
+                  <button
+                    type="button"
+                    key={question}
+                    onClick={() => sendMessage(question)}
+                    disabled={sending}
+                    tabIndex={suggestionsExpanded ? 0 : -1}
+                  >
+                    {question}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
         <form
           className="pp-chat-form"
           onSubmit={(event) => {

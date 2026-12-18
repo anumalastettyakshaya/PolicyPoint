@@ -6,7 +6,7 @@ import {
   getVoiceRecognitionMessage,
   getVoiceUnsupportedMessage,
 } from '../../src/ai/voiceMessages.js';
-import { findMatchingSpeechVoice } from '../../src/ai/voiceSupport.js';
+import { findMatchingSpeechVoice, splitSpeechText } from '../../src/ai/voiceSupport.js';
 
 test('reports browser speech-recognition network failures with an actionable fallback', () => {
   const message = getVoiceRecognitionMessage('network', 'en', 'English');
@@ -37,6 +37,24 @@ test('selects only exact or same-language speech synthesis voices', () => {
   assert.equal(findMatchingSpeechVoice(voices, 'te-IN'), voices[1]);
   assert.equal(findMatchingSpeechVoice([voices[2]], 'te-XX'), voices[2]);
   assert.equal(findMatchingSpeechVoice(voices, 'hi-IN'), null);
+});
+
+test('splits long speech into bounded chunks without dropping text', () => {
+  const text = `${'HLV helps families plan. '.repeat(30)}తెలుగు వాక్యం.`;
+  const chunks = splitSpeechText(text, 80);
+
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 80));
+  assert.equal(chunks.join(' '), text.trim());
+});
+
+test('uses the Telugu locale and never substitutes an English voice for Telugu speech', () => {
+  const voices = [
+    { name: 'English Voice', lang: 'en-US' },
+    { name: 'Telugu Voice', lang: 'te-IN' },
+  ];
+  assert.equal(findMatchingSpeechVoice(voices, 'te-IN'), voices[1]);
+  assert.equal(findMatchingSpeechVoice([voices[0]], 'te-IN'), null);
 });
 
 test('provides messages for unavailable APIs and synthesis playback failures', () => {

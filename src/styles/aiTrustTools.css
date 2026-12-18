@@ -273,6 +273,60 @@
   border-top: 1px solid rgb(253 186 116 / 0.65);
 }
 
+.pp-suggestion-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.pp-suggestion-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-self: flex-start;
+  cursor: pointer;
+  border: 0;
+  padding: 0.15rem 0.25rem;
+  background: transparent;
+  color: #9B111E;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pp-suggestion-toggle:hover {
+  color: #EA580C;
+}
+
+.pp-suggestion-chevron {
+  display: inline-block;
+  font-size: 1rem;
+  line-height: 1;
+  transform: rotate(-90deg);
+  transition: transform 180ms ease;
+}
+
+.pp-suggestion-chevron.is-expanded {
+  transform: rotate(0deg);
+}
+
+.pp-question-chips-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 180ms ease, opacity 180ms ease;
+}
+
+.pp-question-chips-panel.is-expanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.pp-question-chips-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .pp-question-chips {
   display: flex;
   flex-wrap: wrap;
@@ -295,6 +349,13 @@
 .pp-question-chips button:hover:not(:disabled) {
   background: #FFE6C7;
   border-color: #EA580C;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-question-chips-panel,
+  .pp-suggestion-chevron {
+    transition: none;
+  }
 }
 
 .pp-chat-form {

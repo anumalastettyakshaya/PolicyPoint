@@ -692,6 +692,75 @@ test('asks Gemini general insurance questions even when retrieval has no evidenc
   assert.deepEqual(result.citations, []);
 });
 
+test('sends an HLV contextual follow-up to Gemini as a general education question', async () => {
+  const history = [
+    { role: 'user', text: 'What is HLV?' },
+    { role: 'assistant', text: 'Human Life Value (HLV) estimates the present value of income that may support a family.' },
+  ];
+  const service = createPlanChatService({
+    apiKey: 'mock-key',
+    knowledgeBase: { products: [], glossary: '', assistantData: {} },
+    fetchImpl: async (_url, options) => {
+      const request = JSON.parse(options.body);
+      const prompt = JSON.parse(request.contents[0].parts[0].text);
+      assert.equal(prompt.intent, 'general');
+      assert.match(prompt.question, /Follow-up about Human Life Value \(HLV\)/);
+      assert.match(prompt.question, /What's the use\?/);
+      assert.equal(prompt.recentConversation.length, 2);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{ text: JSON.stringify({
+                answer: 'HLV gives a family an income-based benchmark for discussing life cover.',
+                evidenceIds: [],
+              }) }],
+            },
+          }],
+        }),
+      };
+    },
+  });
+
+  const result = await service.askPlanChatbot({
+    message: "What's the use?",
+    history,
+    selectedProductId: 'stale-product-context',
+  });
+  assert.equal(result.intent, 'general');
+  assert.equal(result.mode, 'gemini');
+  assert.match(result.answer, /income-based benchmark/i);
+});
+
+test('answers HLV practical-use follow-ups locally in the selected Indian language', () => {
+  const cases = [
+    {
+      message: 'मेरे परिवार के लिए यह क्यों महत्वपूर्ण है?',
+      language: 'hi',
+      expected: /HLV उपयोगी है/,
+    },
+    {
+      message: 'నా కుటుంబానికి ఇది ఎందుకు ముఖ్యం?',
+      language: 'te',
+      expected: /HLV ఉపయోగకరమైనది/,
+    },
+  ];
+
+  for (const { message, language, expected } of cases) {
+    const result = answerFromEvidence({
+      message,
+      language,
+      knowledgeBase,
+      history: [
+        { role: 'user', text: 'What is HLV?' },
+        { role: 'assistant', text: 'Human Life Value (HLV) estimates the present value of income that may support a family.' },
+      ],
+    });
+    assert.match(result.answer, expected);
+  }
+});
+
 test('keeps product responses grounded in selected RAG evidence', async () => {
   const product = knowledgeBase.products[0];
   const service = createPlanChatService({

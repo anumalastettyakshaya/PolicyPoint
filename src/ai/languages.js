@@ -400,6 +400,14 @@ export function getSuggestedQuestions(language = 'en', {
   return suggestions;
 }
 
+export function getSuggestedQuestionsLabel(language = 'en') {
+  return ({
+    en: 'Suggested questions',
+    hi: 'सुझाए गए सवाल',
+    te: 'సూచించిన ప్రశ్నలు',
+  })[language] ?? 'Suggested questions';
+}
+
 const MULTILINGUAL_GLOSSARY_HINTS = [
   [/టర్మ్|టెర్మ్|टर्म|मीयादी|కాలపరిమితి/i, 'term life insurance'],
   [/హోల్\s*లైఫ్|సంపూర్ణ జీవిత|संपूर्ण जीवन|होल लाइफ/i, 'whole life'],

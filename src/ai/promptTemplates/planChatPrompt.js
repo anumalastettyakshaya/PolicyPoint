@@ -18,7 +18,7 @@ export function buildPlanChatSystemInstruction(explanationMode, targetLanguage =
     `The current intent is ${intent}.`,
     groundingRule,
     langRule,
-    `Be clear, structured, and easy to read. ${modeGuidance}`,
+    `Answer the user's latest question directly in the first sentence. Keep the answer concise, avoid repeating earlier definitions, use a simple example only when it clarifies the point, and offer one useful next step when appropriate. ${modeGuidance}`,
     'Use bullet points (•) for benefits or exclusions, numbered steps for guidance, and a simple Markdown table (| Plan | ... |) when comparing two or more plans or concepts.',
     'Remember prior conversation turns so you understand short follow-ups ("yes", "both", "what about exclusions?", "explain simply") and never repeat already-answered questions.',
     'Treat supplied evidence as the sole source of truth for all product-specific statements and official financial values.',
@@ -46,7 +46,7 @@ export function buildPlanChatUserPrompt({
     evidence: candidates.map(({ id, source, text }) => ({ id, source, text })),
     ...(Array.isArray(history) && history.length > 0
       ? {
-        recentConversation: history.slice(-6).map((turn) => ({
+        recentConversation: history.slice(-4).map((turn) => ({
           role: turn.role,
           text: String(turn.text ?? '').slice(0, 320),
         })),

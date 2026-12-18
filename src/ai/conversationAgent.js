@@ -963,11 +963,42 @@ export function resolveConversationContext({
     && /\b(it|its|that|them|those|this plan|that plan|exclusions?|riders?|benefits?|terms?|eligibility|more|simply|why|compare)\b/i.test(trimmed);
 
   let effectiveMessage = trimmed;
+  const isContextualFollowUp = trimmed.split(/\s+/).length <= 14
+    && /(?:\b(?:what(?:'s| is) the use|what is the point|what does (?:that|it) mean|why is (?:that|it) important|how does it help me|can you (?:explain|elaborate) (?:that|it)|what should i do next|how does it help me decide)\b|(?:దీని ఉపయోగం ఏమిటి|ఇది ఎందుకు ముఖ్యం|నా కుటుంబానికి ఇది ఎందుకు ముఖ్యం|ఇది నాకు ఎలా సహాయపడుతుంది|సులభంగా వివరించండి|తర్వాత నేను ఏమి చేయాలి)|(?:इसका क्या उपयोग है|इसका क्या मतलब है|मेरे परिवार के लिए यह क्यों महत्वपूर्ण है|यह मेरी मदद कैसे करता है|इसे सरल भाषा में समझाइए|अब मुझे क्या करना चाहिए))/i.test(trimmed);
+  const recentAssistant = [...safeHistory].reverse().find((turn) => turn?.role === 'assistant');
+  const recentUser = [...safeHistory].reverse().find((turn) => turn?.role === 'user');
+  const previousContext = [recentUser?.text, recentAssistant?.text].filter(Boolean).join('\n');
+  const priorProduct = Array.isArray(knowledgeBase?.products)
+    ? knowledgeBase.products.find((product) => (
+      previousContext.toLowerCase().includes(String(product.product_name ?? '').toLowerCase())
+      || previousContext.includes(String(product.product_id ?? ''))
+    ))
+    : null;
+  const generalTopics = [
+    { pattern: /\b(?:human life value|hlv)\b/i, label: 'Human Life Value (HLV)' },
+    { pattern: /\bneeds approach\b/i, label: 'the Needs Approach' },
+    { pattern: /\bsum assured\b/i, label: 'sum assured' },
+    { pattern: /\bpremiums?\b/i, label: 'insurance premiums' },
+    { pattern: /\bdependants?\b/i, label: 'insurance dependants' },
+    { pattern: /\blife cover\b/i, label: 'life cover' },
+  ];
+  const generalTopic = generalTopics.find(({ pattern }) => pattern.test(previousContext));
+  let followUpTopic = null;
+  if (isContextualFollowUp && priorProduct) {
+    followUpTopic = { label: priorProduct.product_name, kind: 'product' };
+    effectiveMessage = `Follow-up about the verified product ${priorProduct.product_name}: ${trimmed}. Answer using only verified product evidence.`;
+  } else if (isContextualFollowUp && generalTopic) {
+    followUpTopic = { label: generalTopic.label, kind: 'general' };
+    effectiveMessage = `Follow-up about ${generalTopic.label}, discussed in the previous answer: ${trimmed}. Answer the practical question directly and explain how the concept informs life-cover planning without calculating a personal amount.`;
+  } else if (isContextualFollowUp && recentUser) {
+    effectiveMessage = `Follow-up to the previous question "${String(recentUser.text).slice(0, 180)}": ${trimmed}. Use the immediately preceding answer as context.`;
+  }
+
   if (isShortFollowUp && safeHistory.length > 0) {
     const lastUserTurn = [...safeHistory].reverse().find((t) => t.role === 'user');
-    if (lastUserTurn && /\b(explain|simply|simple|more|elaborate|example|why)\b/i.test(trimmed) && !/\bexclusion|rider|benefit|term|eligib\b/i.test(trimmed)) {
+    if (!isContextualFollowUp && lastUserTurn && /\b(explain|simply|simple|more|elaborate|example|why)\b/i.test(trimmed) && !/\bexclusion|rider|benefit|term|eligib\b/i.test(trimmed)) {
       effectiveMessage = `${lastUserTurn.text} (please explain simply with an everyday example)`;
-    } else if (inferredProductId && /\b(its|it|that plan|them|exclusions?|riders?|benefits?|eligibility|minimum|maximum|death|maturity)\b/i.test(trimmed)) {
+    } else if (!isContextualFollowUp && inferredProductId && /\b(its|it|that plan|them|exclusions?|riders?|benefits?|eligibility|minimum|maximum|death|maturity)\b/i.test(trimmed)) {
       const prod = knowledgeBase?.products?.find((p) => p.product_id === inferredProductId);
       if (prod && !trimmed.toLowerCase().includes(prod.product_name.toLowerCase())) {
         effectiveMessage = `${trimmed} for ${prod.product_name}`;
@@ -979,6 +1010,7 @@ export function resolveConversationContext({
     handled: false,
     effectiveMessage,
     inferredProductId,
+    followUpTopic,
     history: safeHistory,
     profileState: state,
   };

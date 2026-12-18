@@ -6,7 +6,7 @@ import {
   getVoiceRecognitionMessage,
   getVoiceUnsupportedMessage,
 } from '../ai/voiceMessages.js';
-import { findMatchingSpeechVoice } from '../ai/voiceSupport.js';
+import { findMatchingSpeechVoice, splitSpeechText } from '../ai/voiceSupport.js';
 
 function getRecognitionConstructor() {
   if (typeof window === 'undefined') return null;
@@ -99,7 +99,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
   const [paused, setPaused] = useState(false);
   const [voicesReady, setVoicesReady] = useState(0);
   const [voiceNotice, setVoiceNotice] = useState('');
-  const utteranceRef = useRef(null);
+  const playbackRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.speechSynthesis?.addEventListener) return undefined;
@@ -110,7 +110,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
 
   useEffect(() => {
     if (!speechText || muted || typeof window === 'undefined' || !window.speechSynthesis) return undefined;
-    utteranceRef.current = null;
+    playbackRef.current = null;
     window.speechSynthesis.cancel();
     setPaused(false);
     setVoiceNotice('');
@@ -125,34 +125,44 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
       return undefined;
     }
 
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    utterance.lang = bcp47;
-    utterance.voice = matchedVoice;
+    const chunks = splitSpeechText(spoken);
+    const playback = { chunkIndex: 0, utterance: null };
+    playbackRef.current = playback;
     setVoiceNotice('');
-    utteranceRef.current = utterance;
-    // Slightly slower rate so explanations remain clear for all listeners
-    utterance.rate = 0.9;
-    utterance.onend = () => {
-      if (utteranceRef.current !== utterance) return;
-      utteranceRef.current = null;
-      setPaused(false);
+
+    const speakNextChunk = () => {
+      if (playbackRef.current !== playback) return;
+      if (playback.chunkIndex >= chunks.length) {
+        playbackRef.current = null;
+        setPaused(false);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[playback.chunkIndex]);
+      playback.chunkIndex += 1;
+      playback.utterance = utterance;
+      utterance.lang = bcp47;
+      utterance.voice = matchedVoice;
+      utterance.rate = 0.9;
+      utterance.onend = speakNextChunk;
+      utterance.onerror = () => {
+        if (playbackRef.current !== playback) return;
+        playbackRef.current = null;
+        setPaused(false);
+        setVoiceNotice(getSpeechSynthesisErrorMessage(detectedCode));
+      };
+      window.speechSynthesis.speak(utterance);
     };
-    utterance.onerror = () => {
-      if (utteranceRef.current !== utterance) return;
-      utteranceRef.current = null;
-      setPaused(false);
-      if (matchedVoice) setVoiceNotice(getSpeechSynthesisErrorMessage(detectedCode));
-    };
-    window.speechSynthesis.speak(utterance);
+
+    speakNextChunk();
     return () => {
-      if (utteranceRef.current !== utterance) return;
-      utteranceRef.current = null;
+      if (playbackRef.current !== playback) return;
+      playbackRef.current = null;
       window.speechSynthesis.cancel();
     };
   }, [speechText, muted, language, voicesReady]);
 
   useEffect(() => () => {
-    utteranceRef.current = null;
+    playbackRef.current = null;
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }, []);
 
@@ -168,7 +178,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
   }
 
   function stopSpeaking() {
-    utteranceRef.current = null;
+    playbackRef.current = null;
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     setPaused(false);
   }
