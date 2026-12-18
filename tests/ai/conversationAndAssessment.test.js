@@ -7,9 +7,12 @@ import {
 } from '../../src/ai/answerEngine.js';
 import assistantData from '../../src/ai/knowledge-base/assistant-data.json' with { type: 'json' };
 import {
+  buildSafeExternalChatHistory,
   extractAssessmentFieldsFromText,
   getAssessmentMissingFields,
   getAssessmentNextPrompt,
+  isAssessmentUpdateMessage,
+  isPersonalizedCalculationQuestion,
 } from '../../src/ai/conversationAgent.js';
 import {
   detectLanguageFromText,
@@ -110,8 +113,9 @@ test('extracts typed and voice assessment inputs, supports corrections, and eval
   assert.equal(step1.updates.monthlyExpenses, '45000');
 
   const missingAfterStep1 = getAssessmentMissingFields(step1.mergedForm);
-  assert.equal(missingAfterStep1.length, 1);
+  assert.equal(missingAfterStep1.length, 2);
   assert.equal(missingAfterStep1[0].key, 'gender');
+  assert.equal(missingAfterStep1[1].key, 'isSmokerConfirmed');
   assert.match(getAssessmentNextPrompt(step1.mergedForm, step1), /Male or Female/i);
 
   // Turn 2: conversational correction + gender/smoker + loan + goal
@@ -145,12 +149,18 @@ test('extracts typed and voice assessment inputs, supports corrections, and eval
   assert.equal(budgetStep.updates.affordableMonthlyPremium, '2500');
   assert.equal(budgetStep.updates.existingCover, undefined);
 
-  // Turn 3: short confirmation triggers calculation intent
+  // Optional details are offered after results, but neither answer nor silence blocks calculation.
   const confirmHistory = [
     { role: 'assistant', text: getAssessmentNextPrompt(step2.mergedForm, step2) },
   ];
   const step3 = extractAssessmentFieldsFromText('yes', step2.mergedForm, confirmHistory);
-  assert.equal(step3.wantsCalculation, true);
+  assert.equal(step3.confirmedOptional, true);
+  assert.equal(step3.wantsCalculation, false);
+  assert.match(getAssessmentNextPrompt(step2.mergedForm, step3), /Which optional detail/i);
+
+  const skipOptional = extractAssessmentFieldsFromText('No thanks', step2.mergedForm, confirmHistory);
+  assert.equal(skipOptional.declinedOptional, true);
+  assert.equal(isAssessmentUpdateMessage('No thanks', skipOptional), true);
 
   // Real Member C engine evaluation matches extracted values cleanly
   const currentYear = new Date().getFullYear();
@@ -184,7 +194,7 @@ test('extracts typed and voice assessment inputs, supports corrections, and eval
 
 test('supports Telugu, Hindi, code-mixed form filling and short follow-up replies', () => {
   const telugu = extractAssessmentFieldsFromText(
-    'నా వయస్సు 30 సంవత్సరాలు, వార్షిక ఆదాయం 12 లక్షలు, ఇద్దరు ఆధారపడినవారు, నెలవారీ ఖర్చు 45000. పురుషుడు',
+    'నా వయస్సు 30 సంవత్సరాలు, వార్షిక ఆదాయం 12 లక్షలు, ఇద్దరు ఆధారపడినవారు, నెలవారీ ఖర్చు 45000. పురుషుడు, ధూమపానం చేయను',
     {},
     [],
   );
@@ -196,7 +206,7 @@ test('supports Telugu, Hindi, code-mixed form filling and short follow-up replie
   assert.equal(getAssessmentMissingFields(telugu.mergedForm, 'te').length, 0);
 
   const hindi = extractAssessmentFieldsFromText(
-    'मेरी उम्र 32 साल है, सालाना आय 15 लाख, दो लोग आश्रित और मासिक खर्च 50000 है, महिला',
+    'मेरी उम्र 32 साल है, सालाना आय 15 लाख, दो लोग आश्रित और मासिक खर्च 50000 है, महिला, धूम्रपान नहीं',
     {},
     [],
   );
@@ -207,7 +217,7 @@ test('supports Telugu, Hindi, code-mixed form filling and short follow-up replie
   assert.equal(hindi.updates.gender, 'Female');
 
   // Step-by-step chaining with short "Two people." answer
-  const c1 = extractAssessmentFieldsFromText('I am 30 years old and earn 12 lakhs annually, Male.', {}, []);
+  const c1 = extractAssessmentFieldsFromText('I am 30 years old and earn 12 lakhs annually, Male, non-smoker.', {}, []);
   assert.equal(c1.updates.age, '30');
   assert.equal(c1.updates.annualIncome, '1200000');
   assert.equal(c1.updates.gender, 'Male');
@@ -226,6 +236,72 @@ test('supports Telugu, Hindi, code-mixed form filling and short follow-up replie
   ]);
   assert.equal(c3.updates.dependants, '2');
   assert.equal(getAssessmentMissingFields(c3.mergedForm, 'en').length, 0);
+});
+
+test('fills single details and corrections from any chat page without hijacking insurance questions', () => {
+  const first = extractAssessmentFieldsFromText('I am 30 years old', {}, []);
+  assert.equal(first.updates.age, '30');
+  assert.equal(isAssessmentUpdateMessage('I am 30 years old', first), true);
+
+  const incomeCorrection = extractAssessmentFieldsFromText(
+    'My income is actually 15 lakhs annually',
+    { annualIncome: '1200000' },
+    [],
+  );
+  assert.equal(incomeCorrection.updates.annualIncome, '1500000');
+  assert.equal(incomeCorrection.mergedForm.annualIncome, '1500000');
+  assert.equal(isAssessmentUpdateMessage('My income is actually 15 lakhs annually', incomeCorrection), true);
+
+  const femaleQuestion = extractAssessmentFieldsFromText('Do female customers pay less?', {}, []);
+  assert.equal(femaleQuestion.updates.gender, 'Female');
+  assert.equal(isAssessmentUpdateMessage('Do female customers pay less?', femaleQuestion), false);
+  assert.equal(isAssessmentUpdateMessage('Do female customers pay less?', femaleQuestion, { isOnAssessmentRoute: true }), false);
+
+  const smokerQuestion = extractAssessmentFieldsFromText('Does a smoker pay more for this plan?', {}, []);
+  assert.equal(smokerQuestion.updates.isSmoker, undefined);
+
+  const budgetCorrection = extractAssessmentFieldsFromText('I can pay ₹2,500 per month', {}, []);
+  assert.equal(budgetCorrection.updates.affordableMonthlyPremium, '2500');
+});
+
+test('keeps form answers out of external chat history and shares calculation context only when asked', () => {
+  const history = [
+    { role: 'assistant', text: 'Hi, how can I help?', mode: null },
+    { role: 'user', text: 'I am 30 years old and earn 12 lakhs annually.' },
+    { role: 'assistant', text: 'How many people depend on your income?', mode: 'assessment-assistant' },
+    { role: 'user', text: 'Two people.' },
+    { role: 'assistant', text: 'What does term insurance mean?', mode: 'grounded-fallback' },
+    { role: 'user', text: 'Tell me more about term insurance.' },
+  ];
+  const safeHistory = buildSafeExternalChatHistory(history);
+  assert.equal(safeHistory.some((turn) => /12 lakhs|Two people/i.test(turn.text)), false);
+  assert.ok(safeHistory.some((turn) => /term insurance/i.test(turn.text)));
+  assert.equal(isPersonalizedCalculationQuestion('What is my protection gap?'), true);
+  assert.equal(isPersonalizedCalculationQuestion('What does protection gap mean?'), false);
+});
+
+test('extracts Tamil, Kannada, Marathi, and Bengali assessment details in mixed-language speech', () => {
+  const samples = [
+    ['எனக்கு 30 வயது, ஆண்டு வருமானம் 12 லட்சம், இரண்டு பேர் சார்ந்துள்ளனர், மாதச் செலவு 45000, ஆண், புகைபிடிப்பதில்லை', 'ta'],
+    ['ನನ್ನ ವಯಸ್ಸು 30 ವರ್ಷ, ವಾರ್ಷಿಕ ಆದಾಯ 12 ಲಕ್ಷ, ಇಬ್ಬರು ಅವಲಂಬಿತರು, ತಿಂಗಳ ಖರ್ಚು 45000, ಪುರುಷ, ಧೂಮಪಾನ ಮಾಡುವುದಿಲ್ಲ', 'kn'],
+    ['माझे वय 30 वर्षे, वार्षिक उत्पन्न 12 लाख, दोन अवलंबित, मासिक खर्च 45000, पुरुष, धूम्रपान करत नाही', 'mr'],
+    ['আমার বয়স 30 বছর, বার্ষিক আয় 12 লাখ, দুই জন নির্ভরশীল, মাসিক খরচ 45000, পুরুষ, ধূমপান করি না', 'bn'],
+  ];
+
+  for (const [message, language] of samples) {
+    const extracted = extractAssessmentFieldsFromText(message, {}, [], language);
+    assert.equal(extracted.updates.age, '30', language);
+    assert.equal(extracted.updates.annualIncome, '1200000', language);
+    assert.equal(extracted.updates.dependants, '2', language);
+    assert.equal(extracted.updates.monthlyExpenses, '45000', language);
+    assert.equal(extracted.updates.gender, 'Male', language);
+    assert.equal(extracted.updates.isSmoker, false, language);
+    assert.equal(getAssessmentMissingFields(extracted.mergedForm, language).length, 0, language);
+  }
+
+  const tamilGoal = extractAssessmentFieldsFromText('குழந்தை கல்வி 20 லட்சம் 2036 இல்', {}, [], 'ta');
+  assert.equal(tamilGoal.goalUpdates[0]?.targetYear, '2036');
+  assert.equal(tamilGoal.goalUpdates[0]?.estimatedAmount, '2000000');
 });
 
 test('detects language switches, expands multilingual search hints, and instructs Gemini in active language', async () => {

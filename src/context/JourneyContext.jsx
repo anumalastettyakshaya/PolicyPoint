@@ -52,6 +52,15 @@ function readStoredJson(key, fallback) {
   }
 }
 
+function getInitialChatLanguage() {
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('abhaya_chat_language') : null;
+    return saved || detectSystemDefaultLanguage();
+  } catch {
+    return 'en';
+  }
+}
+
 export function toEngineFormPayload(form = {}) {
   const currentYear = new Date().getFullYear();
   const numOrZero = (value) => (value === '' || value == null ? 0 : Number(value));
@@ -100,17 +109,10 @@ export function JourneyProvider({ children }) {
   const [evaluationMeta, setEvaluationMeta] = useState(storedEval?.meta ?? null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [chatbotOpen, setChatbotOpen] = useState(false);
-  const [chatLanguage, setChatLanguage] = useState(() => {
-    try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('abhaya_chat_language') : null;
-      return saved || detectSystemDefaultLanguage();
-    } catch {
-      return 'en';
-    }
-  });
+  const [chatLanguage, setChatLanguage] = useState(getInitialChatLanguage);
   const [chatMessages, setChatMessages] = useState(() => [{
     role: 'assistant',
-    text: getLocalizedCopy(detectSystemDefaultLanguage()).greeting,
+    text: getLocalizedCopy(getInitialChatLanguage()).greeting,
     citations: [],
     mode: null,
   }]);
@@ -174,6 +176,9 @@ export function JourneyProvider({ children }) {
     if (!['Male', 'Female', 'male', 'female'].includes(String(payload.gender).trim())) {
       localErrors.push({ field: 'gender', message: 'Select Male or Female (used by official rate tables).' });
     }
+    if (targetForm.isSmokerConfirmed !== true) {
+      localErrors.push({ field: 'isSmokerConfirmed', message: 'Confirm whether you use tobacco or smoke.' });
+    }
     if (payload.annualIncome === '' || !Number.isFinite(payload.annualIncome) || payload.annualIncome < 0) {
       localErrors.push({ field: 'annualIncome', message: 'Enter your annual income (0 or higher).' });
     }
@@ -195,11 +200,24 @@ export function JourneyProvider({ children }) {
       recommendationExplanation: result.message || topRec?.matchReason || '',
       recommendationReasons: result.recommendations?.slice(0, 2).flatMap((r) => r.reasons ?? []) ?? [],
     };
+    const notProvidedOptional = [
+      ['existingCover', 'Existing life cover'],
+      ['outstandingLoans', 'Outstanding loans'],
+      ['usableSavings', 'Usable savings'],
+      ['desiredTenure', 'Desired policy tenure'],
+      ['affordableMonthlyPremium', 'Monthly premium budget'],
+    ]
+      .filter(([key]) => targetForm[key] === '' || targetForm[key] == null)
+      .map(([, label]) => label);
+    if (!(targetForm.goals ?? []).some((goal) => goal?.name?.trim() && Number(goal.estimatedAmount) > 0)) {
+      notProvidedOptional.push('Future life goals');
+    }
     const meta = {
       basket: result.basket ?? null,
       notRecommended: result.notRecommended ?? [],
       message: result.message ?? '',
       warnings: result.validation?.warnings ?? [],
+      notProvidedOptional,
     };
 
     setCalculationResult(enrichedCalculation);

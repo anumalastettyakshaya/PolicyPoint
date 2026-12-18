@@ -1,6 +1,7 @@
 import { answerFromEvidence, isSimpleClosing, isSimpleGreeting } from '../ai/answerEngine.js';
 import { officialKnowledgeBase } from '../ai/knowledgeBase.js';
 import { sanitizeCalculationContext } from '../ai/retriever.js';
+import { normalizeApiBaseUrl } from './apiClient.js';
 
 const MAX_CHAT_MESSAGE_LENGTH = 1000;
 
@@ -44,7 +45,7 @@ async function askPlanChatbot({
     return fallback();
   }
 
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
+  const baseUrl = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
 
   try {
     const response = await fetch(`${baseUrl.replace(/\/$/, '')}/ai/chat`, {

@@ -39,6 +39,8 @@ export default function VoiceAssistantControls({ onTranscript, language = 'en' }
       setListening(false);
       setMessage(event.error === 'not-allowed' || event.error === 'service-not-allowed'
         ? 'Microphone access was not allowed. You can still type your question.'
+        : event.error === 'language-not-supported'
+          ? `This browser cannot recognize ${langMeta.label} speech. Choose another language or type your answer.`
         : 'Voice typing could not start. You can still type your question.');
     };
     recognition.onend = () => setListening(false);
@@ -95,6 +97,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [voicesReady, setVoicesReady] = useState(0);
+  const [voiceNotice, setVoiceNotice] = useState('');
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.speechSynthesis?.addEventListener) return undefined;
@@ -115,6 +118,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
     utterance.lang = bcp47;
     const matchedVoice = pickMatchingVoice(bcp47);
     if (matchedVoice) utterance.voice = matchedVoice;
+    setVoiceNotice(matchedVoice ? '' : `No installed ${getLanguageMeta(detectedCode).label} voice was found. Your browser may use its default voice.`);
     // Slightly slower rate so explanations remain clear for all listeners
     utterance.rate = 0.9;
     utterance.onend = () => setPaused(false);
@@ -165,6 +169,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
           {paused ? 'Resume' : 'Pause'}
         </button>
       )}
+      {!muted && voiceNotice && <span className="pp-voice-status" role="status">{voiceNotice}</span>}
       <button type="button" className="pp-icon-button pp-speech-button" onClick={stopSpeaking}>Stop audio</button>
       {typeof window !== 'undefined' && !window.speechSynthesis && (
         <p className="pp-status">Text-to-speech is unsupported in this browser.</p>
