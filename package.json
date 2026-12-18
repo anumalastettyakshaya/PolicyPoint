@@ -4,9 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -k -n api,web \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node server/index.js",
-    "dev:all": "concurrently -k -n api,web \"npm:dev:api\" \"npm:dev\"",
+    "dev:web": "vite",
+    "dev:all": "npm run dev",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test"

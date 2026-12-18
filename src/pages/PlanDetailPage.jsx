@@ -165,6 +165,16 @@ export default function PlanDetailPage() {
           </p>
         </div>
 
+        <aside
+          aria-label="Fictional sample product notice"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <p className="font-extrabold">Fictional Sample Product – Demonstration Only</p>
+          <p className="mt-1 text-sm">
+            These details are fictional demonstration content, not an offer, policy document, or official insurance product disclosure.
+          </p>
+        </aside>
+
         {/* Key Specs Grid */}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">

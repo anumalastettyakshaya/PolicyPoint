@@ -1,4 +1,5 @@
 import { findNamedProducts, retrieveEvidence, sanitizeCalculationContext } from './retriever.js';
+import { classifyChatIntent } from './chatIntent.js';
 import { buildPlanChatSystemInstruction, buildPlanChatUserPrompt } from './promptTemplates/planChatPrompt.js';
 import { resolveConversationContext } from './conversationAgent.js';
 import {
@@ -30,7 +31,8 @@ const PRODUCT_CATEGORY_PATTERNS = [
   { pattern: /\bulip|unit.linked\b/i, type: 'ULIP' },
 ];
 const COMPARISON_PATTERN = /\b(compare|comparison|difference\s+between|versus|vs\.?)\b/i;
-const NUMBER_PATTERN = /\b\d[\d,]*(?:\.\d+)?\s*(?:%|years?|months?)?|₹\s*\d[\d,]*(?:\.\d+)?/gi;
+const NUMBER_PATTERN = /(?:₹\s*|Rs\.?\s*)?\b\d[\d,]*(?:\.\d+)?\s*(?:%|years?|months?|days?|lakhs?|crores?|thousand|million|billion)?/gi;
+const FINANCIAL_OR_POLICY_NUMBER_PATTERN = /₹\s*\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:%|years?|months?|days?)\b/gi;
 const GREETING_PATTERN = /^(?:hi|hello|hey|good morning|good afternoon|good evening|namaste|namaskaram|vanakkam|నమస్కారం|నమస్తే|హాయ్|హలో|नमस्ते|प्रणाम|हेलो|हाय|வணக்கம்|ನಮಸ್ಕಾರ|नमस्कार|নমস্কার)[!. ,]*$/i;
 const CLOSING_PATTERN = /^(?:thanks|thank you|thankyou|thx|ok|okay|got it|cool|bye|goodbye|dhanyavaad|dhanyawad|dhanyavadalu|ధన్యవాదాలు|సరే|థాంక్స్|धन्यवाद|शुक्रिया|ठीक है|ठीक|नன்றி|ಧನ್ಯವಾದ|ধন্যবাদ)[!. ,]*$/i;
 
@@ -150,11 +152,32 @@ function fallbackAnswer(evidence, explanationMode, question = '', language = 'en
 }
 
 function hasUnsupportedNumbers(answer, evidence) {
+  const normalizeNumber = (value) => value.replace(/\s+/g, ' ').trim().toLowerCase();
   const supportedNumbers = new Set(
-    evidence.flatMap((item) => stripMarkup(item.text).match(NUMBER_PATTERN) ?? []),
+    evidence.flatMap((item) => stripMarkup(item.text).match(NUMBER_PATTERN) ?? [])
+      .map(normalizeNumber),
   );
   return (String(answer).match(NUMBER_PATTERN) ?? [])
-    .some((value) => !supportedNumbers.has(value.replace(/\s+/g, ' ').trim()));
+    .some((value) => !supportedNumbers.has(normalizeNumber(value)));
+}
+
+function hasUnsupportedFinancialOrPolicyNumbers(answer, evidence) {
+  const supported = new Set(
+    evidence.flatMap((item) => stripMarkup(item.text).match(FINANCIAL_OR_POLICY_NUMBER_PATTERN) ?? []),
+  );
+  return (String(answer).match(FINANCIAL_OR_POLICY_NUMBER_PATTERN) ?? [])
+    .some((value) => !supported.has(value.replace(/\s+/g, ' ').trim()));
+}
+
+function providerFailureNotice(error) {
+  if ([401, 403].includes(error?.status)) {
+    return `Gemini rejected the server credentials (HTTP ${error.status}); verify GEMINI_API_KEY on the API server.`;
+  }
+  if (error?.status === 429) return 'Gemini rate limit reached; try again shortly.';
+  if (error?.status === 503) return 'Gemini is temporarily unavailable; try again shortly.';
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'Gemini timed out; try again shortly.';
+  if (error?.status) return `Gemini request failed (HTTP ${error.status}); try again shortly.`;
+  return 'Gemini could not complete this request; try again shortly.';
 }
 
 export function answerFromEvidence({
@@ -445,6 +468,7 @@ export function createPlanChatService({
   async function requestGemini({
     modelName,
     message,
+    intent,
     candidates,
     explanationMode,
     history,
@@ -459,7 +483,7 @@ export function createPlanChatService({
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: buildPlanChatSystemInstruction(explanationMode, targetLanguage),
+              text: buildPlanChatSystemInstruction(explanationMode, targetLanguage, intent),
             }],
           },
           contents: [{
@@ -467,6 +491,7 @@ export function createPlanChatService({
             parts: [{
               text: buildPlanChatUserPrompt({
                 question: message,
+                intent,
                 candidates,
                 explanationMode,
                 history,
@@ -533,10 +558,17 @@ export function createPlanChatService({
 
       const resolvedProductId = convo.inferredProductId ?? input.selectedProductId ?? null;
       const searchQuestion = expandMultilingualSearchTerms(convo.effectiveMessage ?? message);
+      const calculationContext = sanitizeCalculationContext(input.calculationContext, resolvedProductId);
+      const intentResult = classifyChatIntent({
+        message: convo.effectiveMessage ?? message,
+        selectedProductId: resolvedProductId,
+        products: knowledgeBase?.products,
+        calculationContext,
+      });
       const base = {
         message: searchQuestion,
         selectedProductId: resolvedProductId,
-        calculationContext: sanitizeCalculationContext(input.calculationContext, resolvedProductId),
+        calculationContext,
         explanationMode,
         knowledgeBase,
         history,
@@ -546,34 +578,79 @@ export function createPlanChatService({
       const fallbackResponse = (notice) => ({
         ...fallback,
         mode: 'grounded-fallback',
+        intent: intentResult.intent,
         language: activeLang,
         ...(notice ? { notice } : {}),
       });
+      const unavailableResponse = (notice) => ({
+        answer: copy.providerUnavailable ?? getLocalizedCopy('en').providerUnavailable,
+        citations: [],
+        mode: 'assistant-unavailable',
+        intent: intentResult.intent,
+        language: activeLang,
+        notice,
+      });
 
-      if (isSimpleGreeting(message)) {
+      if (intentResult.intent === 'navigation') {
+        const label = copy.navigationLabels?.[intentResult.route]
+          ?? getLocalizedCopy('en').navigationLabels[intentResult.route]
+          ?? 'the requested page';
         return {
-          answer: activeLang === 'en'
-            ? 'Hi! I can help explain the sample insurance plans, common terms, and your coverage results. What would you like to know?'
-            : copy.greeting,
+          answer: (copy.navigationOpening ?? getLocalizedCopy('en').navigationOpening)(label),
           citations: [],
-          mode: 'grounded-fallback',
+          mode: 'navigation',
+          intent: 'navigation',
+          route: intentResult.route,
           language: activeLang,
         };
       }
 
-      if (isSimpleClosing(message)) {
+      if ((isSimpleGreeting(message) || isSimpleClosing(message))
+        && (!apiKey || typeof fetchImpl !== 'function')) {
         return {
-          answer: activeLang === 'en'
+          answer: isSimpleGreeting(message)
+            ? activeLang === 'en'
+              ? 'Hi! I can explain general insurance concepts, look up verified sample-plan details, and help you understand engine results. What would you like to know?'
+              : copy.greeting
+            : activeLang === 'en'
             ? 'You’re welcome! Let me know if you have any questions about the sample plans, insurance terms, or your coverage results.'
             : copy.closing,
           citations: [],
-          mode: 'grounded-fallback',
+          mode: 'local-conversation',
+          intent: 'casual',
           language: activeLang,
         };
       }
 
-      if (!apiKey || typeof fetchImpl !== 'function') {
-        return fallbackResponse();
+      if (intentResult.intent === 'calculation') {
+        if (!calculationContext) {
+          return {
+            answer: copy.completeAssessment ?? getLocalizedCopy('en').completeAssessment,
+            citations: [],
+            mode: 'engine-required',
+            intent: 'calculation',
+            route: '/assess',
+            language: activeLang,
+          };
+        }
+        if (fallback.citations.includes('Official premium-rate table is required for a quote')) {
+          return { ...fallbackResponse(), mode: 'official-quote-required' };
+        }
+        if (fallback.citations.length > 0) {
+          return {
+            ...fallbackResponse(),
+            mode: 'engine-result',
+            intent: 'calculation',
+          };
+        }
+        return {
+          answer: copy.completeAssessment ?? getLocalizedCopy('en').completeAssessment,
+          citations: [],
+          mode: 'engine-required',
+          intent: 'calculation',
+          route: '/assess',
+          language: activeLang,
+        };
       }
 
       const candidates = retrieveEvidence({
@@ -583,10 +660,54 @@ export function createPlanChatService({
         knowledgeBase: base.knowledgeBase,
         limit: 8,
       });
-      if (candidates.length === 0) return fallbackResponse();
-      if (fallback.citations.length === 0
-        || fallback.citations.includes('Official premium-rate table is required for a quote')) {
-        return fallbackResponse();
+      if (CLAIMS_OUTCOME_PATTERN.test(searchQuestion)) {
+        return {
+          ...fallbackResponse(),
+          intent: 'product',
+        };
+      }
+
+      const namedProduct = findNamedProducts(searchQuestion, knowledgeBase?.products ?? []).length > 0;
+      if (intentResult.intent === 'product' && !resolvedProductId && !namedProduct) {
+        return {
+          answer: copy.askProduct ?? getLocalizedCopy('en').askProduct,
+          citations: [],
+          mode: 'product-context-required',
+          intent: 'product',
+          language: activeLang,
+        };
+      }
+
+      if (fallback.citations.includes('Official premium-rate table is required for a quote')) {
+        return { ...fallbackResponse(), mode: 'official-quote-required' };
+      }
+
+      if (intentResult.intent === 'product' && candidates.length === 0) {
+        return {
+          answer: copy.productEvidenceMissing ?? getLocalizedCopy('en').productEvidenceMissing,
+          citations: [],
+          mode: 'verified-evidence-missing',
+          intent: 'product',
+          language: activeLang,
+        };
+      }
+
+      if (!apiKey || typeof fetchImpl !== 'function') {
+        const notice = copy.assistantApiUnconfigured ?? getLocalizedCopy('en').assistantApiUnconfigured;
+        if (intentResult.intent === 'casual') {
+          return {
+            answer: copy.greeting,
+            citations: [],
+            mode: 'local-conversation',
+            intent: 'casual',
+            language: activeLang,
+            notice,
+          };
+        }
+        if (fallback.citations.length > 0) {
+          return fallbackResponse(notice);
+        }
+        return unavailableResponse(notice);
       }
 
       const modelsToTry = [model, ...fallbackModels.filter((candidate) => candidate && candidate !== model)];
@@ -596,6 +717,7 @@ export function createPlanChatService({
           const payload = await requestGemini({
             modelName: modelsToTry[index],
             message,
+            intent: intentResult.intent,
             candidates,
             explanationMode,
             history,
@@ -605,20 +727,35 @@ export function createPlanChatService({
           const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
           const generated = JSON.parse(text);
           const validIds = new Set(candidates.map((item) => item.id));
-          const selectedIds = Array.isArray(generated?.evidenceIds)
-            ? [...new Set(generated.evidenceIds.filter((id) => validIds.has(id)))]
-            : [];
+          const rawIds = Array.isArray(generated?.evidenceIds) ? [...new Set(generated.evidenceIds)] : [];
+          const selectedIds = rawIds
+            .filter((id) => validIds.has(id));
+          const hasInvalidEvidenceId = rawIds.some((id) => !validIds.has(id));
           const selectedEvidence = candidates.filter((item) => selectedIds.includes(item.id));
           const answer = typeof generated?.answer === 'string' ? stripMarkup(generated.answer) : '';
-          if (!answer || answer.length > 1800 || selectedIds.length === 0
-            || hasUnsupportedNumbers(answer, selectedEvidence)) {
-            return fallbackResponse();
+          if (intentResult.intent === 'product' && !answer && selectedIds.length === 0) {
+            return {
+              answer: copy.productEvidenceMissing ?? getLocalizedCopy('en').productEvidenceMissing,
+              citations: [],
+              mode: 'verified-evidence-missing',
+              intent: 'product',
+              language: activeLang,
+            };
+          }
+          const invalidGrounding = intentResult.intent === 'product'
+            ? selectedIds.length === 0 || hasInvalidEvidenceId || hasUnsupportedNumbers(answer, selectedEvidence)
+            : hasInvalidEvidenceId || hasUnsupportedFinancialOrPolicyNumbers(answer, selectedEvidence);
+          if (!answer || answer.length > 1800 || invalidGrounding) {
+            const notice = 'Gemini response failed evidence or output validation.';
+            if (fallback.citations.length > 0) return fallbackResponse(notice);
+            return unavailableResponse(notice);
           }
 
           return {
             answer,
             citations: [...new Set(selectedEvidence.map((item) => item.source))],
-            mode: 'gemini-grounded',
+            mode: selectedEvidence.length > 0 ? 'gemini-grounded' : 'gemini',
+            intent: intentResult.intent,
             language: activeLang,
           };
         } catch (error) {
@@ -629,7 +766,12 @@ export function createPlanChatService({
       }
 
       onProviderError(lastError);
-      return fallbackResponse('Gemini is temporarily unavailable; answered from verified sample sources.');
+      const notice = providerFailureNotice(lastError);
+      if (fallback.citations.length > 0
+        && !fallback.citations.includes('Official premium-rate table is required for a quote')) {
+        return fallbackResponse(notice);
+      }
+      return unavailableResponse(notice);
     },
   };
 }

@@ -149,7 +149,7 @@ export default function AssessmentPage() {
                       value={form[key] ?? ""}
                       onChange={(e) => handleChange(key, e.target.value)}
                       placeholder={placeholder}
-                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none ${
+                      className={`notranslate w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink placeholder:text-abhaya-ink/40 focus:outline-none ${
                         validationErrors.some((err) => err.field === key)
                           ? "border-red-500 bg-red-50/40 focus:border-red-600"
                           : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
@@ -167,7 +167,7 @@ export default function AssessmentPage() {
                     name="gender"
                     value={form.gender ?? ""}
                     onChange={(e) => handleChange("gender", e.target.value)}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink focus:outline-none ${
+                    className={`notranslate w-full rounded-xl border px-3.5 py-2.5 text-sm text-abhaya-ink focus:outline-none ${
                       validationErrors.some((err) => err.field === "gender")
                         ? "border-red-500 bg-red-50/40 focus:border-red-600"
                         : "border-abhaya-peach bg-[#FFF9F2] focus:border-abhaya-orange"
@@ -188,7 +188,7 @@ export default function AssessmentPage() {
                     name="paymentFrequency"
                     value={form.paymentFrequency ?? "Annual"}
                     onChange={(e) => handleChange("paymentFrequency", e.target.value)}
-                    className="w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none"
+                    className="notranslate w-full rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none"
                   >
                     <option value="Annual">Annual</option>
                     <option value="Half-Yearly">Half-Yearly</option>
@@ -206,7 +206,7 @@ export default function AssessmentPage() {
                     name="isSmoker"
                     value={!form.isSmokerConfirmed ? "" : form.isSmoker ? "smoker" : "non_smoker"}
                     onChange={(e) => handleChange("isSmoker", e.target.value)}
-                    className={`w-full rounded-xl border bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none ${
+                    className={`notranslate w-full rounded-xl border bg-[#FFF9F2] px-3.5 py-2.5 text-sm text-abhaya-ink focus:border-abhaya-orange focus:outline-none ${
                       validationErrors.some((err) => err.field === "isSmokerConfirmed")
                         ? "border-red-500 bg-red-50/40"
                         : "border-abhaya-peach"
@@ -260,7 +260,7 @@ export default function AssessmentPage() {
                         value={goal.name}
                         onChange={(e) => handleGoalChange(idx, "name", e.target.value)}
                         placeholder="e.g. Child's College Education"
-                        className="w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
+                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="sm:col-span-3">
@@ -273,7 +273,7 @@ export default function AssessmentPage() {
                         value={goal.targetYear}
                         onChange={(e) => handleGoalChange(idx, "targetYear", e.target.value)}
                         placeholder="e.g. 2036"
-                        className="w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
+                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="sm:col-span-3">
@@ -286,7 +286,7 @@ export default function AssessmentPage() {
                         value={goal.estimatedAmount}
                         onChange={(e) => handleGoalChange(idx, "estimatedAmount", e.target.value)}
                         placeholder="e.g. 2000000"
-                        className="w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
+                        className="notranslate w-full rounded-xl border border-abhaya-peach bg-white px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="flex justify-end sm:col-span-1 sm:justify-center">
@@ -388,7 +388,7 @@ export default function AssessmentPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-2xl border border-abhaya-peach/60 bg-[#FFF9F2] p-4">
                 <p className="text-[11px] font-bold uppercase text-abhaya-maroon/80">Human Life Value (HLV)</p>
-                <p className="mt-1 text-xl font-extrabold text-abhaya-ink">
+                <p className="notranslate mt-1 text-xl font-extrabold text-abhaya-ink">
                   {formatInr(calculationResult.hlvCover)}
                 </p>
                 <p className="mt-1 text-[11px] text-abhaya-ink/65">Income replacement benchmark</p>
@@ -396,7 +396,7 @@ export default function AssessmentPage() {
 
               <div className="rounded-2xl border border-abhaya-peach/60 bg-[#FFF9F2] p-4">
                 <p className="text-[11px] font-bold uppercase text-abhaya-maroon/80">Needs Approach</p>
-                <p className="mt-1 text-xl font-extrabold text-abhaya-ink">
+                <p className="notranslate mt-1 text-xl font-extrabold text-abhaya-ink">
                   {formatInr(calculationResult.needsCover)}
                 </p>
                 <p className="mt-1 text-[11px] text-abhaya-ink/65">Expenses + loans + goals − savings</p>
@@ -404,7 +404,7 @@ export default function AssessmentPage() {
 
               <div className="rounded-2xl border border-abhaya-peach/60 bg-[#FFF9F2] p-4">
                 <p className="text-[11px] font-bold uppercase text-abhaya-maroon/80">Required Life Cover</p>
-                <p className="mt-1 text-xl font-extrabold text-abhaya-maroon">
+                <p className="notranslate mt-1 text-xl font-extrabold text-abhaya-maroon">
                   {formatInr(calculationResult.recommendedRequiredCover)}
                 </p>
                 <p className="mt-1 text-[11px] text-abhaya-ink/65">Total protection target</p>
@@ -412,7 +412,7 @@ export default function AssessmentPage() {
 
               <div className="rounded-2xl border border-abhaya-peach/60 bg-[#FFF9F2] p-4">
                 <p className="text-[11px] font-bold uppercase text-abhaya-maroon/80">Existing Life Cover</p>
-                <p className="mt-1 text-xl font-extrabold text-abhaya-ink">
+                <p className="notranslate mt-1 text-xl font-extrabold text-abhaya-ink">
                   {formatInr(calculationResult.existingLifeCover)}
                 </p>
                 <p className="mt-1 text-[11px] text-abhaya-ink/65">Policies already in place</p>
@@ -420,7 +420,7 @@ export default function AssessmentPage() {
 
               <div className="rounded-2xl bg-abhaya-maroon p-4 text-white">
                 <p className="text-[11px] font-bold uppercase text-abhaya-peach">Protection Gap</p>
-                <p className="mt-1 text-xl font-extrabold">
+                <p className="notranslate mt-1 text-xl font-extrabold">
                   {formatInr(calculationResult.protectionGap)}
                 </p>
                 <p className="mt-1 text-[11px] text-abhaya-cream/85">
@@ -432,10 +432,10 @@ export default function AssessmentPage() {
             {calculationResult.explanations && (
               <div className="rounded-2xl border border-abhaya-peach/50 bg-[#FFF9F2] p-4 text-xs text-abhaya-ink space-y-1.5">
                 {calculationResult.explanations.protectionGap && (
-                  <p><strong className="text-abhaya-maroon">Summary:</strong> {calculationResult.explanations.protectionGap}</p>
+                  <p className="notranslate"><strong className="text-abhaya-maroon">Summary:</strong> {calculationResult.explanations.protectionGap}</p>
                 )}
                 {calculationResult.explanations.hlv && (
-                  <p><strong className="text-abhaya-maroon">HLV detail:</strong> {calculationResult.explanations.hlv}</p>
+                  <p className="notranslate"><strong className="text-abhaya-maroon">HLV detail:</strong> {calculationResult.explanations.hlv}</p>
                 )}
               </div>
             )}
@@ -468,7 +468,7 @@ export default function AssessmentPage() {
                           {rec.monthlyPremium > 0 && (
                             <div className="text-right">
                               <span className="block text-[10px] font-bold uppercase text-abhaya-ink/60">Sample est.</span>
-                              <span className="text-sm font-extrabold text-abhaya-maroon">
+                              <span className="notranslate text-sm font-extrabold text-abhaya-maroon">
                                 {formatInr(rec.monthlyPremium)}/mo
                               </span>
                             </div>
@@ -477,7 +477,7 @@ export default function AssessmentPage() {
                         <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-white p-3 text-xs border border-abhaya-peach/40">
                           <div>
                             <span className="text-abhaya-ink/60">Cover</span>
-                            <p className="font-bold text-abhaya-ink">{formatInr(rec.recommendedSumAssured)}</p>
+                            <p className="notranslate font-bold text-abhaya-ink">{formatInr(rec.recommendedSumAssured)}</p>
                           </div>
                           <div>
                             <span className="text-abhaya-ink/60">Term</span>

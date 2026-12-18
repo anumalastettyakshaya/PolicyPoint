@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import sampleProducts from "../ai/knowledge-base/products.json";
 import { Search, ShieldCheck, ArrowRight, Sparkles, Info, Calendar, IndianRupee, Users } from "lucide-react";
 
 const CATEGORIES = ["All", "Term", "Whole Life", "Endowment", "ULIP"];
@@ -20,12 +21,20 @@ export default function ExploreCataloguePage() {
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [dataNotice, setDataNotice] = useState("");
 
   useEffect(() => {
     let mounted = true;
     async function loadProducts() {
       setLoading(true);
       setErrorMsg("");
+      if (!supabase) {
+        setProducts(sampleProducts);
+        setDataNotice("Supabase is not configured. Showing the provided fictional sample products.");
+        setLoading(false);
+        return;
+      }
+
       const { data, error } = await supabase.from("products").select("*");
 
       if (!mounted) return;
@@ -67,6 +76,12 @@ export default function ExploreCataloguePage() {
             <Sparkles className="h-4 w-4" /> Get a Plan
           </Link>
         </div>
+
+        {dataNotice && (
+          <p className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+            {dataNotice}
+          </p>
+        )}
 
         {/* Search & Filter */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -127,10 +142,10 @@ export default function ExploreCataloguePage() {
                 "A standardized life insurance plan designed to protect your family's financial future.";
               const minAge = p.min_entry_age ?? p.min_age;
               const maxAge = p.max_entry_age ?? p.max_age;
-              const minTenure = p.min_policy_term ?? p.min_tenure;
-              const maxTenure = p.max_policy_term ?? p.max_tenure;
-              const minSA = p.min_sum_assured ?? p.min_cover;
-              const maxSA = p.max_sum_assured ?? p.max_cover;
+              const minTenure = p.min_policy_term ?? p.min_tenure ?? p.min_policy_term_years;
+              const maxTenure = p.max_policy_term ?? p.max_tenure ?? p.max_policy_term_years;
+              const minSA = p.min_sum_assured ?? p.min_cover ?? p.min_sum_assured_inr;
+              const maxSA = p.max_sum_assured ?? p.max_cover ?? p.max_sum_assured_inr;
 
               return (
                 <div key={id} className="abhaya-card flex flex-col justify-between p-6">

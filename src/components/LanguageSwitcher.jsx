@@ -1,37 +1,19 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-
-function getCurrentLangFromCookie() {
-  const match = document.cookie.match(/googtrans=\/en\/([a-z]{2})/);
-  return match ? match[1] : 'en';
-}
+import { getAppLanguage, normalizeAppLanguage, setAppLanguage } from '../i18n/i18n.js';
 
 export default function LanguageSwitcher() {
   const { i18n } = useTranslation();
-  const [lang, setLang] = useState(() => getCurrentLangFromCookie());
+  const lang = getAppLanguage(i18n.language);
 
   useEffect(() => {
-    const cookieLang = getCurrentLangFromCookie();
-    if (i18n.language !== cookieLang) {
-      i18n.changeLanguage(cookieLang);
+    if (normalizeAppLanguage(i18n.language) !== lang) {
+      void i18n.changeLanguage(lang);
     }
-  }, [i18n]);
+  }, [i18n, lang]);
 
   const handleLanguageChange = (e) => {
-    const newLang = e.target.value;
-    setLang(newLang);
-    i18n.changeLanguage(newLang);
-
-    // Clear existing cookies first
-    document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${window.location.hostname}`;
-
-    if (newLang !== 'en') {
-      document.cookie = `googtrans=/en/${newLang}; path=/`;
-    }
-
-    // Reload so Google Translate cleanly translates the entire React DOM
-    window.location.reload();
+    setAppLanguage(e.target.value);
   };
 
   return (

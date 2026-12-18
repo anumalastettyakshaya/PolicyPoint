@@ -1,32 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { aiTrustAdapter } from '../services/aiTrustServiceAdapter.js';
 import { useJourney } from '../context/JourneyContext.jsx';
 import {
   buildSafeExternalChatHistory,
+  buildAssessmentReviewSummary,
   extractAssessmentFieldsFromText,
   formatInrPlain,
+  getAssessmentClarification,
   getAssessmentMissingFields,
-  getAssessmentNextPrompt,
+  getAssessmentResumePrompt,
+  isAssessmentConfirmationMessage,
+  isAssessmentDeclineMessage,
+  isAssessmentStartMessage,
   isAssessmentUpdateMessage,
   isPersonalizedCalculationQuestion,
 } from '../ai/conversationAgent.js';
 import {
-  SUPPORTED_LANGUAGES,
   detectLanguageFromText,
+  getSuggestedQuestions,
   getLocalizedCopy,
 } from '../ai/languages.js';
+import { getNavigationTarget, isAllowedNavigationTarget } from '../ai/chatIntent.js';
+import { getAppLanguage, setAppLanguage } from '../i18n/i18n.js';
 import VoiceAssistantControls, { VoiceReplyControls } from './VoiceAssistantControls.jsx';
 import '../styles/aiTrustTools.css';
-
-const SUGGESTED_QUESTIONS = [
-  'How is life cover estimated?',
-  'What does sum assured mean?',
-  'What exclusions does this plan list?',
-  'Why was this plan recommended?',
-  'I am 30 years old, I earn ₹12 lakhs annually, I have two dependants, and my monthly expenses are ₹45,000.',
-  'How are premiums worked out?',
-];
 
 function StructuredMessageBody({ text }) {
   const lines = String(text ?? '').split('\n');
@@ -101,8 +100,8 @@ function StructuredMessageBody({ text }) {
     idx += 1;
   }
 
-  if (blocks.length === 0) return <p>{text}</p>;
-  return <div className="pp-message-blocks">{blocks}</div>;
+  if (blocks.length === 0) return <p className="notranslate">{text}</p>;
+  return <div className="pp-message-blocks notranslate">{blocks}</div>;
 }
 
 function formatCitation(citation) {
@@ -140,19 +139,22 @@ export default function PlanAwareAssistant({
   service = aiTrustAdapter,
 }) {
   const navigate = useNavigate();
+  const { i18n } = useTranslation();
   const journey = useJourney?.() ?? null;
   const effectiveCalculationContext = calculationContext ?? journey?.calculationResult ?? null;
   const [localMessages, setLocalMessages] = useState([{
     role: 'assistant',
-    text: getLocalizedCopy('en').greeting,
+    text: getLocalizedCopy(getAppLanguage(i18n.language)).greeting,
     citations: [],
     mode: null,
   }]);
-  const [localLanguage, setLocalLanguage] = useState('en');
   const messages = journey?.chatMessages ?? localMessages;
   const setMessages = journey?.setChatMessages ?? setLocalMessages;
-  const activeLanguage = journey?.chatLanguage ?? localLanguage;
-  const setActiveLanguage = journey?.setChatLanguage ?? setLocalLanguage;
+  const activeLanguage = getAppLanguage(i18n.language);
+  const suggestedQuestions = getSuggestedQuestions(activeLanguage, {
+    selectedProductName,
+    hasCalculationResult: Boolean(effectiveCalculationContext),
+  });
 
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -188,7 +190,7 @@ export default function PlanAwareAssistant({
       return {
         role: 'assistant',
         text: [
-          'Please fix these assessment inputs before calculating:',
+          copy.assessmentValidationHeading,
           ...(errs.length ? errs : ['• One or more values look invalid.']),
         ].join('\n'),
         citations: [],
@@ -212,11 +214,10 @@ export default function PlanAwareAssistant({
         topRec
           ? `• Top matched sample plan: ${topRec.productName} (${topRec.productCategory || topRec.productType}, suggested cover ${formatInrPlain(topRec.recommendedSumAssured)})`
           : copy.noPlanMatch,
-        '',
-        copy.optionalPrompt,
       ].filter((line) => line !== null).join('\n'),
       citations: ['Live assessment engine'],
       mode: 'assessment-assistant',
+      completed: true,
     };
   }
 
@@ -227,7 +228,7 @@ export default function PlanAwareAssistant({
     const detected = detectLanguageFromText(message, activeLanguage);
     const turnLang = detected.code;
     if (detected.switched) {
-      setActiveLanguage(turnLang);
+      setAppLanguage(turnLang);
     }
     const copy = getLocalizedCopy(turnLang);
     setMessages((current) => [...current, { role: 'user', text: message }]);
@@ -237,79 +238,181 @@ export default function PlanAwareAssistant({
     try {
       const isOnAssessmentRoute = typeof window !== 'undefined' && window.location?.pathname === '/assess';
       const currentForm = journey?.assessmentForm ?? {};
+      const currentFlow = journey?.assessmentConversation ?? { status: 'idle', pendingField: null };
+      const assessmentIsActive = ['collecting', 'optional', 'confirming', 'paused'].includes(currentFlow.status);
+      const explicitStart = isAssessmentStartMessage(message);
       const extraction = journey?.updateAssessmentFields
-        ? extractAssessmentFieldsFromText(message, currentForm, messages.slice(-12), turnLang)
-        : { updates: {}, goalUpdates: [], mergedForm: currentForm, fieldsMentioned: [], confirmedYes: false, wantsCalculation: false };
+        ? extractAssessmentFieldsFromText(
+          message,
+          currentForm,
+          messages.slice(-12),
+          turnLang,
+          { pendingField: assessmentIsActive ? currentFlow.pendingField : null },
+        )
+        : { updates: {}, goalUpdates: [], mergedForm: currentForm, fieldsMentioned: [], clarifications: [], confirmedYes: false, wantsCalculation: false };
 
       const isRecommendationAsk = /\b(recommend|suggest|which\s+plan|best\s+plan|help\s+me\s+(?:choose|pick|find))\b/i.test(message)
         && !/\b(fill|update|calculate|assessment|form)\b/i.test(message);
+      const isFlowConfirmation = currentFlow.status === 'confirming'
+        && (isAssessmentConfirmationMessage(message) || isAssessmentDeclineMessage(message));
+      const isOptionalDecision = currentFlow.status === 'optional'
+        && (isAssessmentConfirmationMessage(message) || isAssessmentDeclineMessage(message));
       const looksLikeAssessmentTurn = Boolean(journey?.updateAssessmentFields)
-        && isAssessmentUpdateMessage(message, extraction, { isOnAssessmentRoute, isRecommendationAsk });
+        && (explicitStart || isFlowConfirmation || isOptionalDecision
+          || isAssessmentUpdateMessage(message, extraction, { isOnAssessmentRoute, isRecommendationAsk }));
 
       if (looksLikeAssessmentTurn) {
         if (!isOnAssessmentRoute) navigate('/assess');
-        if (Object.keys(extraction.updates).length > 0 || extraction.goalUpdates.length > 0) {
+        const hasUpdates = Object.keys(extraction.updates).length > 0 || extraction.goalUpdates.length > 0;
+        if (hasUpdates) {
           journey.updateAssessmentFields(extraction.updates, extraction.goalUpdates);
         }
         const nextForm = extraction.mergedForm;
         const missing = getAssessmentMissingFields(nextForm, turnLang);
+        const currentStatus = explicitStart || currentFlow.status === 'idle' || currentFlow.status === 'completed'
+          ? 'collecting'
+          : currentFlow.status;
+        const clarification = getAssessmentClarification(extraction, turnLang);
 
-        if (extraction.declinedOptional) {
-          setMessages((current) => [...current, {
-            role: 'assistant',
-            text: copy.optionalSkipped,
-            citations: [],
-            mode: 'assessment-assistant',
-          }]);
-          setSpokenResponse(copy.optionalSkipped);
+        const appendAssessmentReply = (text, mode = 'assessment-assistant', citations = []) => {
+          setMessages((current) => [...current, { role: 'assistant', text, citations, mode }]);
+          setSpokenResponse(text);
+        };
+        const setFlow = (status, pendingField = null, needsClarification = false) => {
+          journey.setAssessmentConversation?.({ status, pendingField, needsClarification });
+        };
+        const showReview = (intro = '') => {
+          setFlow('confirming', 'confirmation');
+          const text = [intro, buildAssessmentReviewSummary(nextForm, turnLang)].filter(Boolean).join('\n\n');
+          appendAssessmentReply(text);
+        };
+
+        if (clarification) {
+          const field = extraction.clarifications[0].field;
+          const nextStatus = currentStatus === 'confirming'
+            ? 'confirming'
+            : currentStatus === 'optional'
+              ? 'optional'
+              : 'collecting';
+          setFlow(nextStatus, field, true);
+          const updated = extraction.fieldsMentioned.map((item) => `• ${item.label}`);
+          appendAssessmentReply([
+            ...(updated.length ? [copy.updatedHeading, ...updated, ''] : []),
+            clarification,
+          ].join('\n'));
           return;
         }
-        if (extraction.confirmedOptional || extraction.needsOptionalClarification) {
-          const prompt = getAssessmentNextPrompt(nextForm, extraction, turnLang);
-          setMessages((current) => [...current, {
-            role: 'assistant',
-            text: prompt,
-            citations: [],
-            mode: 'assessment-assistant',
-          }]);
-          setSpokenResponse(prompt);
-          return;
-        }
 
-        // Automatically run official calculation as soon as all required fields are complete & valid
-        if (missing.length === 0 || extraction.wantsCalculation) {
-          const calcReply = await runLiveCalculationFromChat(nextForm, extraction.fieldsMentioned, turnLang);
-          if (calcReply) {
-            setMessages((current) => [...current, calcReply]);
-            setSpokenResponse(calcReply.text);
+        if (currentStatus === 'confirming') {
+          if (hasUpdates) {
+            showReview(copy.updatedHeading);
             return;
           }
+          if (isAssessmentConfirmationMessage(message)) {
+            if (missing.length > 0) {
+              setFlow('collecting', missing[0].key);
+              appendAssessmentReply(`${copy.stillRequired([missing[0].label])}\n${missing[0].prompt}`);
+              return;
+            }
+            const calcReply = await runLiveCalculationFromChat(nextForm, [], turnLang);
+            if (calcReply) {
+              if (calcReply.completed) setFlow('completed');
+              setMessages((current) => [...current, calcReply]);
+              setSpokenResponse(calcReply.text);
+            }
+            return;
+          }
+          setFlow('confirming', 'confirmation');
+          appendAssessmentReply(copy.askCorrection);
+          return;
+        }
+
+        if (currentStatus === 'optional') {
+          if (isAssessmentDeclineMessage(message)) {
+            showReview(copy.optionalSkipped);
+            return;
+          }
+          if (extraction.wantsCalculation) {
+            showReview();
+            return;
+          }
+          if (isAssessmentConfirmationMessage(message) && !hasUpdates) {
+            setFlow('optional', 'optional_detail');
+            appendAssessmentReply(copy.askOptionalDetail);
+            return;
+          }
+          if (hasUpdates) {
+            setFlow('optional', 'optional_detail');
+            const updated = extraction.fieldsMentioned.map((item) => `• ${item.label}`);
+            appendAssessmentReply([
+              copy.updatedHeading,
+              ...updated,
+              '',
+              copy.assessmentOptionalContinue,
+            ].join('\n'));
+            return;
+          }
+          setFlow('optional', currentFlow.pendingField);
+          appendAssessmentReply(copy.assessmentOptionalOffer);
+          return;
+        }
+
+        if (currentFlow.status === 'completed' && hasUpdates && missing.length === 0) {
+          showReview(copy.updatedHeading);
+          return;
+        }
+
+        if (missing.length === 0) {
+          if (extraction.wantsCalculation) {
+            showReview();
+          } else {
+            setFlow('optional');
+            appendAssessmentReply(copy.assessmentOptionalOffer);
+          }
+          return;
         }
 
         const updatedBullets = extraction.fieldsMentioned.map((item) => `• ${item.label}`);
-        const nextPrompt = getAssessmentNextPrompt(nextForm, extraction, turnLang);
+        const nextMissing = missing[0];
+        setFlow('collecting', nextMissing.key);
+        const nextPrompt = nextMissing.prompt;
         const lines = [];
         if (updatedBullets.length > 0) {
           lines.push(copy.updatedHeading);
           lines.push(...updatedBullets);
           lines.push('');
         }
-        if (missing.length > 0) {
-          lines.push(copy.stillRequired(missing.map((m) => m.label)));
-        }
+        lines.push(copy.stillRequired([nextMissing.label]));
         lines.push(nextPrompt);
 
         const assistantText = lines.join('\n');
+        appendAssessmentReply(assistantText);
+        return;
+      }
+
+      const navigationTarget = getNavigationTarget(message, { selectedProductId });
+      if (navigationTarget) {
+        navigate(navigationTarget);
+        const label = copy.navigationLabels?.[navigationTarget] ?? getLocalizedCopy('en').navigationLabels[navigationTarget];
+        const navigationText = (copy.navigationOpening ?? getLocalizedCopy('en').navigationOpening)(label);
+        const resumeText = assessmentIsActive ? getAssessmentResumePrompt(currentFlow, currentForm, turnLang) : '';
+        const assistantText = [navigationText, resumeText].filter(Boolean).join('\n\n');
+        if (assessmentIsActive) {
+          journey.setAssessmentConversation?.({ ...currentFlow, status: currentFlow.status === 'paused' ? 'collecting' : currentFlow.status });
+        }
         setMessages((current) => [...current, {
           role: 'assistant',
           text: assistantText,
           citations: [],
-          mode: 'assessment-assistant',
+          mode: assessmentIsActive ? 'assessment-assistant' : 'navigation',
         }]);
         setSpokenResponse(assistantText);
         return;
       }
 
+      if (assessmentIsActive) {
+        journey.setAssessmentConversation?.({ ...currentFlow, status: 'paused' });
+      }
       const response = await service.askPlanChatbot({
         message,
         selectedProductId,
@@ -318,19 +421,42 @@ export default function PlanAwareAssistant({
         language: turnLang,
         history: buildSafeExternalChatHistory(messages),
       });
+      if (isAllowedNavigationTarget(response.route)) {
+        navigate(response.route);
+      }
       if (response.language && response.language !== activeLanguage) {
-        setActiveLanguage(response.language);
+        setAppLanguage(response.language);
+      }
+      const replyLanguage = response.language ?? turnLang;
+      const resumeText = assessmentIsActive
+        ? getAssessmentResumePrompt(currentFlow, currentForm, replyLanguage)
+        : '';
+      const assistantText = [response.answer, resumeText].filter(Boolean).join('\n\n');
+      if (assessmentIsActive) {
+        journey.setAssessmentConversation?.({ ...currentFlow, status: currentFlow.status === 'paused' ? 'collecting' : currentFlow.status });
       }
       setMessages((current) => [...current, {
         role: 'assistant',
-        text: response.answer,
+        text: assistantText,
         citations: response.citations ?? [],
         notice: response.notice,
-        mode: response.mode,
+        mode: assessmentIsActive ? 'assessment-assistant' : response.mode,
       }]);
-      setSpokenResponse(response.answer);
+      setSpokenResponse(assistantText);
     } catch (requestError) {
       setError(requestError.message || 'The assistant could not answer this question.');
+      const flow = journey?.assessmentConversation ?? { status: 'idle', pendingField: null };
+      if (['collecting', 'optional', 'confirming', 'paused'].includes(flow.status)) {
+        const resume = getAssessmentResumePrompt(flow, journey?.assessmentForm ?? {}, turnLang);
+        setMessages((current) => [...current, {
+          role: 'assistant',
+          text: resume,
+          citations: [],
+          mode: 'assessment-assistant',
+        }]);
+        journey.setAssessmentConversation?.({ ...flow, status: flow.status === 'paused' ? 'collecting' : flow.status });
+        setSpokenResponse(resume);
+      }
     } finally {
       setSending(false);
     }
@@ -352,31 +478,6 @@ export default function PlanAwareAssistant({
           </div>
         </div>
         <div className="pp-assistant-actions">
-          <select
-            aria-label="Conversation language"
-            className="pp-lang-select"
-            value={activeLanguage}
-            onChange={(e) => {
-              const nextLang = e.target.value;
-              setActiveLanguage(nextLang);
-              if (messages.length > 1) {
-                const notice = getLocalizedCopy(nextLang).switchNotice;
-                setMessages((current) => [...current, {
-                  role: 'assistant',
-                  text: notice,
-                  citations: [],
-                  mode: null,
-                }]);
-                setSpokenResponse(notice);
-              }
-            }}
-          >
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>
-                {lang.nativeLabel}
-              </option>
-            ))}
-          </select>
           <VoiceReplyControls speechText={spokenResponse} language={activeLanguage} />
           {onMinimize && (
             <button
@@ -393,12 +494,12 @@ export default function PlanAwareAssistant({
         </div>
       </header>
 
-      <div className="pp-messages" aria-live="polite">
+      <div className="pp-messages notranslate" aria-live="polite">
         {messages.map((message, index) => (
           <article className={`pp-message pp-message-${message.role}`} key={`${message.role}-${index}`}>
             {message.role === 'assistant'
               ? <StructuredMessageBody text={message.text} />
-              : <p>{message.text}</p>}
+              : <p className="notranslate">{message.text}</p>}
             {Array.isArray(message.citations) && message.citations.length > 0 && (
               <p className="pp-citations">Based on: {[...new Set(message.citations.map(formatCitation))].join(' · ')}</p>
             )}
@@ -410,9 +511,9 @@ export default function PlanAwareAssistant({
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="pp-assistant-composer">
+      <div className="pp-assistant-composer notranslate">
         <div className="pp-question-chips">
-          {SUGGESTED_QUESTIONS.map((question) => (
+          {suggestedQuestions.map((question) => (
             <button type="button" key={question} onClick={() => sendMessage(question)} disabled={sending}>
               {question}
             </button>
@@ -428,6 +529,7 @@ export default function PlanAwareAssistant({
           <label className="pp-sr-only" htmlFor="pp-question">Type your question</label>
           <input
             id="pp-question"
+            className="notranslate"
             maxLength={1000}
             value={input}
             onChange={(event) => setInput(event.target.value)}

@@ -7,10 +7,16 @@ import {
 } from '../../src/ai/answerEngine.js';
 import assistantData from '../../src/ai/knowledge-base/assistant-data.json' with { type: 'json' };
 import {
+  buildAssessmentReviewSummary,
   buildSafeExternalChatHistory,
   extractAssessmentFieldsFromText,
+  getAssessmentClarification,
   getAssessmentMissingFields,
   getAssessmentNextPrompt,
+  getAssessmentResumePrompt,
+  isAssessmentConfirmationMessage,
+  isAssessmentDeclineMessage,
+  isAssessmentStartMessage,
   isAssessmentUpdateMessage,
   isPersonalizedCalculationQuestion,
 } from '../../src/ai/conversationAgent.js';
@@ -302,6 +308,136 @@ test('extracts Tamil, Kannada, Marathi, and Bengali assessment details in mixed-
   const tamilGoal = extractAssessmentFieldsFromText('குழந்தை கல்வி 20 லட்சம் 2036 இல்', {}, [], 'ta');
   assert.equal(tamilGoal.goalUpdates[0]?.targetYear, '2036');
   assert.equal(tamilGoal.goalUpdates[0]?.estimatedAmount, '2000000');
+});
+
+test('starts assessment from natural language and uses the next missing field as one prompt', () => {
+  assert.equal(isAssessmentStartMessage('Help me calculate my insurance needs.'), true);
+  assert.equal(isAssessmentStartMessage('I want to complete my assessment.'), true);
+  assert.equal(isAssessmentStartMessage('మూల్యాంకనం పూర్తి చేయడంలో సహాయం చేయండి'), true);
+  assert.equal(isAssessmentStartMessage('मूल्यांकन पूरा करने में मदद करें'), true);
+
+  const missing = getAssessmentMissingFields({
+    age: '30',
+    gender: '',
+    isSmokerConfirmed: false,
+    annualIncome: '',
+    monthlyExpenses: '',
+    dependants: '',
+  });
+  const flow = { status: 'collecting', pendingField: missing[0].key };
+  const prompt = getAssessmentResumePrompt(flow, {}, 'en');
+  assert.match(prompt, /gender/i);
+  assert.doesNotMatch(prompt, /income|expenses|dependants/i);
+
+  const dependantsMissing = getAssessmentMissingFields({
+    age: '30',
+    gender: 'Female',
+    isSmoker: false,
+    isSmokerConfirmed: true,
+    annualIncome: '800000',
+    monthlyExpenses: '50000',
+    dependants: '',
+  });
+  assert.deepEqual(dependantsMissing.map(({ key }) => key), ['dependants']);
+});
+
+test('parses Indian amount formats into their labelled assessment fields', () => {
+  const extracted = extractAssessmentFieldsFromText(
+    'Age 25; annual income 8 lakhs; monthly expenses 50 thousand; existing cover ₹10,00,000; loan 1.5 crore.',
+    {},
+    [],
+  );
+  assert.equal(extracted.updates.age, '25');
+  assert.equal(extracted.updates.annualIncome, '800000');
+  assert.equal(extracted.updates.monthlyExpenses, '50000');
+  assert.equal(extracted.updates.existingCover, '1000000');
+  assert.equal(extracted.updates.outstandingLoans, '15000000');
+
+  const explicitRupees = extractAssessmentFieldsFromText(
+    'My annual income is ₹10,00,000.',
+    {},
+    [],
+  );
+  assert.equal(explicitRupees.updates.annualIncome, '1000000');
+});
+
+test('clarifies ambiguous amounts, invalid ages, and student status without inventing income', () => {
+  const ambiguous = extractAssessmentFieldsFromText('8', {}, [], 'en', { pendingField: 'annualIncome' });
+  assert.equal(ambiguous.updates.annualIncome, undefined);
+  assert.equal(ambiguous.clarifications[0]?.reason, 'ambiguous-amount');
+  assert.match(getAssessmentClarification(ambiguous, 'en'), /unit is unclear/i);
+
+  const invalidAge = extractAssessmentFieldsFromText('17', {}, [], 'en', { pendingField: 'age' });
+  assert.equal(invalidAge.updates.age, undefined);
+  assert.equal(invalidAge.clarifications[0]?.field, 'age');
+
+  const student = extractAssessmentFieldsFromText('I am a student', {}, [], 'en', { pendingField: 'annualIncome' });
+  assert.equal(student.updates.annualIncome, undefined);
+  assert.equal(student.clarifications[0]?.reason, 'student-income-unknown');
+
+  const clearZero = extractAssessmentFieldsFromText('I currently have no income', {}, [], 'en', { pendingField: 'annualIncome' });
+  assert.equal(clearZero.updates.annualIncome, '0');
+});
+
+test('answers an interruption without storing it, then resumes the same unanswered field', () => {
+  const pausedFlow = { status: 'collecting', pendingField: 'dependants' };
+  const interruption = 'What does a dependant mean?';
+  const question = extractAssessmentFieldsFromText(
+    interruption,
+    {},
+    [{ role: 'assistant', text: 'How many people depend on your income?', mode: 'assessment-assistant' }],
+    'en',
+    { pendingField: pausedFlow.pendingField },
+  );
+  assert.deepEqual(question.updates, {});
+  assert.equal(isAssessmentUpdateMessage(interruption, question), false);
+
+  const resumedAnswer = extractAssessmentFieldsFromText(
+    'Two people.',
+    {},
+    [{ role: 'assistant', text: 'A dependant relies on your income.', mode: 'gemini-grounded' }],
+    'en',
+    { pendingField: pausedFlow.pendingField },
+  );
+  assert.equal(resumedAnswer.updates.dependants, '2');
+  assert.match(getAssessmentResumePrompt(pausedFlow, {}, 'en'), /depend/i);
+});
+
+test('supports corrections, explicit confirmation, and localized review summaries', () => {
+  const corrected = extractAssessmentFieldsFromText(
+    'Actually, my annual income is 10 lakhs.',
+    { annualIncome: '800000' },
+    [],
+  );
+  assert.equal(corrected.mergedForm.annualIncome, '1000000');
+  assert.equal(isAssessmentConfirmationMessage('yes'), true);
+  assert.equal(isAssessmentDeclineMessage('no thanks'), true);
+
+  const summary = buildAssessmentReviewSummary({
+    age: '30',
+    dependants: '2',
+    annualIncome: '1000000',
+    monthlyExpenses: '50000',
+    gender: 'Female',
+    isSmokerConfirmed: true,
+    isSmoker: false,
+    existingCover: '',
+    outstandingLoans: '200000',
+    usableSavings: '',
+    desiredTenure: '',
+    affordableMonthlyPremium: '',
+    paymentFrequency: 'Annual',
+    goals: [{ name: 'Child Education', targetYear: '2036', estimatedAmount: '2000000' }],
+  }, 'en');
+  assert.match(summary, /₹10,00,000/);
+  assert.match(summary, /Child Education/);
+  assert.match(summary, /Not provided/);
+  assert.match(summary, /nothing will be submitted or purchased/i);
+
+  const teluguSummary = buildAssessmentReviewSummary({ age: '30', goals: [] }, 'te');
+  const hindiSummary = buildAssessmentReviewSummary({ age: '30', goals: [] }, 'hi');
+  assert.match(teluguSummary, /ధృవీకరించి/);
+  assert.match(hindiSummary, /पुष्टि करके/);
 });
 
 test('detects language switches, expands multilingual search hints, and instructs Gemini in active language', async () => {
