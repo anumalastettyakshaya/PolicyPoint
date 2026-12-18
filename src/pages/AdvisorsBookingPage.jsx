@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
-import { Calendar, CheckCircle2, Mail, UserCheck, Clock } from "lucide-react";
+import { useJourney } from "../context/JourneyContext";
+import { Calendar, CheckCircle2, Mail, UserCheck, Clock, RefreshCw, XCircle } from "lucide-react";
 
 function makeBookingId(email) {
   const cleanPrefix =
@@ -56,15 +57,54 @@ function formatSlotLabel(slot) {
   return endTime ? `${datePart} • ${startTime} – ${endTime}` : `${datePart} • ${startTime}`;
 }
 
+function formatSlotDate(slot) {
+  const start = new Date(slot.slot_start);
+  if (Number.isNaN(start.getTime())) return String(slot.slot_start || "Date unavailable");
+  return start.toLocaleDateString("en-IN", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatSlotTime(slot) {
+  const start = new Date(slot.slot_start);
+  const end = slot.slot_end ? new Date(slot.slot_end) : null;
+  if (Number.isNaN(start.getTime())) return "Time unavailable";
+
+  const startTime = start.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const endTime =
+    end && !Number.isNaN(end.getTime())
+      ? end.toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        })
+      : "";
+  return endTime ? `${startTime} – ${endTime}` : startTime;
+}
+
 export default function AdvisorsBookingPage() {
   const { state: navigationState } = useLocation();
+  const {
+    activeAdvisorBooking,
+    setActiveAdvisorBooking,
+    bookedAdvisorSlots,
+    setBookedAdvisorSlots,
+  } = useJourney();
   const planSpecialisation = navigationState?.planSpecialisation;
   const planName = navigationState?.planName;
   const [advisors, setAdvisors] = useState([]);
   const [slotsByAdvisor, setSlotsByAdvisor] = useState({});
   const [selectedSlot, setSelectedSlot] = useState({});
-  const [booking, setBooking] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(false);
+  const [releaseBusy, setReleaseBusy] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -78,6 +118,7 @@ export default function AdvisorsBookingPage() {
 
   const userEmail = storedUser.email || "guest@abhayabima.in";
   const visibleAdvisors = planSpecialisation
+    && !rescheduling
     ? advisors.filter((advisor) => {
         const specialisations = Array.isArray(advisor.specialisations)
           ? advisor.specialisations
@@ -114,7 +155,12 @@ export default function AdvisorsBookingPage() {
     (slotData || []).forEach((s) => {
       const key = s.advisor_id;
       if (!grouped[key]) grouped[key] = [];
-      if (grouped[key].length < 6) grouped[key].push(s);
+      if (grouped[key].length < 6) {
+        const locallyBooked = bookedAdvisorSlots.includes(s.slot_id);
+        grouped[key].push(
+          locallyBooked ? { ...s, status: "booked", is_booked: true } : s,
+        );
+      }
     });
 
     setAdvisors(advData || []);
@@ -124,20 +170,21 @@ export default function AdvisorsBookingPage() {
 
   useEffect(() => {
     loadAdvisors();
-  }, []);
+  }, [bookedAdvisorSlots]);
 
   const handleBook = async (advisor) => {
+    if (activeAdvisorBooking || bookingBusy) return;
     const advId = advisor.advisor_id || advisor.id;
     const slotId = selectedSlot[advId];
     const slot = (slotsByAdvisor[advId] || []).find((s) => s.slot_id === slotId);
-    if (!slot) return;
+    if (!slot || bookedAdvisorSlots.includes(slotId)) return;
 
     setBookingBusy(true);
     setErrorMsg("");
 
     const bookingRef = makeBookingId(userEmail);
 
-    const { error: updateErr } = await supabase
+    const { data, error: updateErr } = await supabase
       .from("advisor_slots")
       .update({
         status: "booked",
@@ -146,11 +193,15 @@ export default function AdvisorsBookingPage() {
         locked_at: new Date().toISOString(),
       })
       .eq("slot_id", slotId)
-      .eq("is_booked", false);
+      .eq("is_booked", false)
+      .select("slot_id")
+      .maybeSingle();
 
-    if (updateErr) {
+    if (updateErr || !data) {
       setErrorMsg(
-        `Could not save booking to database (${updateErr.message}). Check that Supabase RLS allows UPDATE on advisor_slots.`
+        updateErr
+          ? `Could not save booking to database (${updateErr.message}). Check that Supabase RLS allows UPDATE on advisor_slots.`
+          : "This consultation slot is no longer available. Please choose another slot.",
       );
       setBookingBusy(false);
       return;
@@ -160,20 +211,91 @@ export default function AdvisorsBookingPage() {
       ...prev,
       [advId]: (prev[advId] || []).map((s) =>
         s.slot_id === slotId
-          ? { ...s, status: "booked", is_booked: true, booking_ref: bookingRef }
+          ? {
+              ...s,
+              status: "booked",
+              is_booked: true,
+              booking_ref: bookingRef,
+            }
           : s
       ),
     }));
 
+    setBookedAdvisorSlots((prev) => Array.from(new Set([...prev, slotId])));
     setSelectedSlot((prev) => ({ ...prev, [advId]: null }));
-    setBooking({
+    setActiveAdvisorBooking({
+      advisorId: advId,
       advisorName: advisor.name || advisor.advisor_name || "Advisor",
+      specialization:
+        advisor.specialization ||
+        advisor.specialisation ||
+        advisor.speciality ||
+        advisor.specialty ||
+        advisor.expertise ||
+        advisor.focus_area ||
+        "Life Insurance Specialist",
       email: advisor.email || advisor.contact_email || "support@abhayabima.in",
       userEmail,
-      time: formatSlotLabel(slot),
-      ref: bookingRef,
+      slotId,
+      date: formatSlotDate(slot),
+      time: formatSlotTime(slot),
+      bookingRef,
     });
+    setRescheduling(false);
     setBookingBusy(false);
+  };
+
+  const releaseActiveBooking = async (startRescheduling) => {
+    if (!activeAdvisorBooking || releaseBusy) return;
+    setReleaseBusy(true);
+    setErrorMsg("");
+
+    const { data, error: releaseErr } = await supabase
+      .from("advisor_slots")
+      .update({
+        status: "available",
+        is_booked: false,
+        booking_ref: null,
+        locked_at: null,
+      })
+      .eq("slot_id", activeAdvisorBooking.slotId)
+      .eq("booking_ref", activeAdvisorBooking.bookingRef)
+      .select("slot_id")
+      .maybeSingle();
+
+    if (releaseErr || !data) {
+      setErrorMsg(
+        releaseErr
+          ? `Could not release the consultation slot (${releaseErr.message}).`
+          : "Could not release the consultation slot. Please refresh and try again.",
+      );
+      setReleaseBusy(false);
+      return;
+    }
+
+    setSlotsByAdvisor((prev) => ({
+      ...prev,
+      [activeAdvisorBooking.advisorId]: (
+        prev[activeAdvisorBooking.advisorId] || []
+      ).map((slot) =>
+        slot.slot_id === activeAdvisorBooking.slotId
+          ? {
+              ...slot,
+              status: "available",
+              is_booked: false,
+              booking_ref: null,
+              locked_at: null,
+            }
+          : slot,
+      ),
+    }));
+    setBookedAdvisorSlots((prev) =>
+      prev.filter((slotId) => slotId !== activeAdvisorBooking.slotId),
+    );
+    setActiveAdvisorBooking(null);
+    setSelectedSlot({});
+    setRescheduling(startRescheduling);
+    setReleaseBusy(false);
   };
 
   return (
@@ -182,36 +304,69 @@ export default function AdvisorsBookingPage() {
         <div className="mb-8 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
           <h1 className="text-3xl font-extrabold">Advisor Booking</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
-            {planSpecialisation && planName
+            {rescheduling
+              ? "Choose an available slot with the same or a different advisor."
+              : planSpecialisation && planName
               ? `Specialists for ${planName}. Pick an available date & time slot.`
               : "Choose a specialist and pick an available date & time slot. Booked slots update live for everyone."}
           </p>
         </div>
 
-        {booking && (
+        {activeAdvisorBooking && (
           <div className="mb-8 rounded-2xl border-2 border-abhaya-orange bg-abhaya-cream/70 p-6 text-abhaya-maroon shadow-sm">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-abhaya-orange" />
-              <div>
-                <h2 className="text-lg font-extrabold">
-                  Slot Confirmed with {booking.advisorName}
-                </h2>
-                <p className="mt-1 text-sm">
-                  Time: <strong>{booking.time}</strong> • Booking ID:{" "}
-                  <strong className="rounded bg-white px-2 py-0.5 text-abhaya-orange">
-                    {booking.ref}
-                  </strong>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xl font-extrabold">Your Upcoming Consultation</h2>
+                <p className="mt-2 text-base font-bold">{activeAdvisorBooking.advisorName}</p>
+                <p className="mt-0.5 text-sm">{activeAdvisorBooking.specialization}</p>
+                <p className="mt-3 text-sm">
+                  <strong>{activeAdvisorBooking.date}</strong>
+                  {" • "}
+                  <strong>{activeAdvisorBooking.time}</strong>
                 </p>
                 <p className="mt-1 text-xs text-abhaya-ink/75">
-                  Reserved for: <strong>{booking.userEmail}</strong>
+                  Booking ID:{" "}
+                  <strong className="rounded bg-white px-2 py-0.5 text-abhaya-orange">
+                    {activeAdvisorBooking.bookingRef}
+                  </strong>
                 </p>
                 <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-bold text-abhaya-maroon shadow-sm">
                   <Mail className="h-4 w-4 text-abhaya-orange" />
-                  Contact Advisor: {booking.email}
+                  Contact Advisor: {activeAdvisorBooking.email}
                 </p>
+                <p className="mt-3 text-xs font-semibold text-abhaya-ink/75">
+                  You already have an upcoming consultation. Cancel or reschedule it to book another advisor.
+                </p>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    disabled={releaseBusy}
+                    onClick={() => releaseActiveBooking(true)}
+                    className="abhaya-btn-primary inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    {releaseBusy ? "Releasing Slot..." : "Reschedule"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={releaseBusy}
+                    onClick={() => releaseActiveBooking(false)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-abhaya-maroon px-5 py-3 text-sm font-bold text-abhaya-maroon transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    {releaseBusy ? "Cancelling..." : "Cancel Booking"}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
+        )}
+
+        {rescheduling && (
+          <p className="mb-6 rounded-xl border border-abhaya-orange/40 bg-abhaya-cream/70 p-4 text-sm font-semibold text-abhaya-maroon">
+            Your previous slot has been released. Select a new slot below to complete your reschedule.
+          </p>
         )}
 
         {errorMsg && (
@@ -265,10 +420,13 @@ export default function AdvisorsBookingPage() {
                         <div className="space-y-2">
                           {slots.map((slot) => {
                             const sId = slot.slot_id;
-                            const isBooked =
+                            const isSlotBooked =
                               slot.is_booked === true ||
                               String(slot.status || "").toLowerCase() === "booked" ||
-                              String(slot.status || "").toLowerCase() === "busy";
+                              String(slot.status || "").toLowerCase() === "busy" ||
+                              bookedAdvisorSlots.includes(sId);
+                            const isUnavailable =
+                              isSlotBooked || Boolean(activeAdvisorBooking);
                             const isPicked = selectedSlot[advId] === sId;
                             const label = formatSlotLabel(slot);
 
@@ -276,28 +434,30 @@ export default function AdvisorsBookingPage() {
                               <button
                                 key={sId}
                                 type="button"
-                                disabled={isBooked}
+                                disabled={isUnavailable}
                                 onClick={() =>
                                   setSelectedSlot((prev) => ({ ...prev, [advId]: sId }))
                                 }
                                 className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                                  isBooked
+                                  isUnavailable
                                     ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400"
                                     : isPicked
                                     ? "border-abhaya-maroon bg-abhaya-maroon text-white"
                                     : "border-abhaya-peach bg-[#FFF9F2] text-abhaya-maroon hover:border-abhaya-orange"
                                 }`}
                               >
-                                <span className={`truncate pr-2 ${isBooked ? "line-through" : ""}`}>
+                                <span className={`truncate pr-2 ${isSlotBooked ? "line-through" : ""}`}>
                                   {label}
                                 </span>
                                 <span className="shrink-0 uppercase">
-                                  {isBooked
+                                  {isSlotBooked
                                     ? slot.booking_ref
                                       ? `Booked (${slot.booking_ref})`
-                                      : "Busy"
+                                      : "Booked"
                                     : isPicked
                                     ? "Selected"
+                                    : activeAdvisorBooking
+                                    ? "Unavailable"
                                     : "Open"}
                                 </span>
                               </button>
@@ -310,12 +470,16 @@ export default function AdvisorsBookingPage() {
 
                   <button
                     type="button"
-                    disabled={!selectedSlot[advId] || bookingBusy}
+                    disabled={
+                      !selectedSlot[advId] ||
+                      bookingBusy ||
+                      Boolean(activeAdvisorBooking)
+                    }
                     onClick={() => handleBook(adv)}
                     className="abhaya-btn-primary mt-6 inline-flex w-full items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Calendar className="h-4 w-4" />{" "}
-                    {bookingBusy ? "Booking..." : "Book Selected Slot"}
+                    {bookingBusy ? "Booking..." : "Book Slot"}
                   </button>
                 </div>
               );
