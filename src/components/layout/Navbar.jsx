@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, UserCircle, LogOut } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "../LanguageSwitcher";
 
 const NAV_LINKS = [
@@ -12,12 +11,6 @@ const NAV_LINKS = [
 ];
 
 export default function Navbar({ language, onLanguageChange }) {
-  const { i18n } = useTranslation();
-  const activeLanguage = language || i18n.resolvedLanguage || i18n.language || "en";
-  const handleLanguageChange = (code) => {
-    i18n.changeLanguage(code);
-    if (onLanguageChange) onLanguageChange(code);
-  };
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -82,7 +75,7 @@ export default function Navbar({ language, onLanguageChange }) {
 
         {/* Desktop Right Actions */}
         <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
-          <LanguageSwitcher value={activeLanguage} onChange={handleLanguageChange} />
+          <LanguageSwitcher value={language} onChange={onLanguageChange} />
           {storedUser ? (
             <>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFEAD6] px-4 py-1.5 text-sm font-bold text-abhaya-maroon">
@@ -109,7 +102,7 @@ export default function Navbar({ language, onLanguageChange }) {
 
         {/* Mobile / Tablet Hamburger Button */}
         <div className="flex items-center gap-2 lg:hidden">
-          <LanguageSwitcher value={activeLanguage} onChange={handleLanguageChange} />
+          <LanguageSwitcher value={language} onChange={onLanguageChange} />
           <button
             type="button"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
