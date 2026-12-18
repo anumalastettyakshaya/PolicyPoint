@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect } from "react";
+﻿import PlanName from "../components/PlanName";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { Search, ShieldCheck, ArrowRight, Sparkles, Info, Calendar, IndianRupee, Users } from "lucide-react";
@@ -140,7 +141,7 @@ export default function ExploreCataloguePage() {
                       <span className="text-[11px] font-bold text-abhaya-ink/50">ID: {id}</span>
                     </div>
 
-                    <h2 className="text-lg font-extrabold text-abhaya-maroon"><span translate="no" className="notranslate">{name}</span></h2>
+                    <h2 className="text-lg font-extrabold text-abhaya-maroon"><PlanName name={name} /></h2>
                     <p className="mt-2 text-sm leading-6 text-abhaya-ink/75">{summary}</p>
 
                     {/* Beginner-friendly Quick Facts */}
@@ -195,3 +196,4 @@ export default function ExploreCataloguePage() {
     </div>
   );
 }
+
