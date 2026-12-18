@@ -60,11 +60,11 @@ export default function RecommendationsPage() {
         </button>
 
         {/* Banner */}
-        <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+        <div className="rounded-3xl bg-abhaya-maroon p-5 text-white shadow-md sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <Sparkles className="h-3.5 w-3.5" /> Official Engine Recommendations
           </span>
-          <h1 className="mt-2 text-3xl font-extrabold">Suggested Plans for You</h1>
+          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Suggested Plans for You</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
             Scored deterministically out of 100 (Protection Fit + Budget Fit + Purpose Fit + Tenure Fit).
           </p>

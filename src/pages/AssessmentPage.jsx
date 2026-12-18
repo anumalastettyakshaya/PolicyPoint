@@ -1,45 +1,26 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, ArrowRight, MessageSquare, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
+import { Plus, Trash2, ArrowRight, MessageSquare, AlertCircle } from "lucide-react";
 import { useJourney } from "../context/JourneyContext";
-import { evaluateWeb } from "../engine/webAdapter";
-
-function formatInr(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return "₹0";
-  return `₹${Math.round(num).toLocaleString("en-IN")}`;
-}
 
 export default function AssessmentPage() {
   const navigate = useNavigate();
-  const resultsRef = useRef(null);
   const {
     assessmentForm: form,
     setAssessmentForm: setForm,
     evaluateAssessmentForm,
     calculationResult,
-    recommendations,
-    evaluationMeta,
     setChatbotOpen,
-    autoScrollNonce,
   } = useJourney();
 
   const [submitting, setSubmitting] = useState(false);
   const [validationErrors, setValidationErrors] = useState([]);
-  const [autoScrollNeeded, setAutoScrollNeeded] = useState(false);
 
   useEffect(() => {
     if (calculationResult) {
       setValidationErrors([]);
     }
   }, [calculationResult]);
-
-  useEffect(() => {
-    if ((autoScrollNeeded || autoScrollNonce > 0) && calculationResult && resultsRef.current) {
-      resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-      setAutoScrollNeeded(false);
-    }
-  }, [autoScrollNeeded, autoScrollNonce, calculationResult]);
 
   // Keep raw string so backspacing never injects an automatic "0"
   const handleChange = (field, value) => {
@@ -102,9 +83,9 @@ export default function AssessmentPage() {
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-4xl">
         <div className="overflow-hidden rounded-3xl border border-abhaya-peach/60 bg-white shadow-md">
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-abhaya-maroon p-8 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-abhaya-maroon p-5 text-white sm:p-8">
             <div>
-              <h1 className="text-3xl font-extrabold">Tell Us About Your Family &amp; Goals</h1>
+              <h1 className="text-2xl font-extrabold sm:text-3xl">Tell Us About Your Family &amp; Goals</h1>
               <p className="mt-1 text-sm text-abhaya-cream/90">
                 Enter your details manually or speak / type naturally with Ask Bimu to fill your form and calculate automatically.
               </p>
@@ -119,7 +100,7 @@ export default function AssessmentPage() {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-8 p-8">
+          <form onSubmit={handleSubmit} className="space-y-8 p-5 sm:p-8">
             {/* Personal & Financial Profile */}
             <div>
               <h2 className="mb-4 text-sm font-extrabold uppercase tracking-wider text-abhaya-maroon">
@@ -321,14 +302,14 @@ export default function AssessmentPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
               <p className="text-xs text-abhaya-ink/70">
                 * Required to run the official coverage &amp; product matching engine.
               </p>
               <button
                 type="submit"
                 disabled={submitting}
-                className="abhaya-btn-primary inline-flex items-center gap-2 px-8 py-3.5 disabled:opacity-60"
+                className="abhaya-btn-primary inline-flex items-center justify-center gap-2 px-5 py-3.5 disabled:opacity-60 sm:px-8"
               >
                 {submitting ? "Calculating..." : "Recommend"}{" "}
                 <ArrowRight className="h-4 w-4" />

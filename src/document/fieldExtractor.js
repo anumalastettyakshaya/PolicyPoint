@@ -2,10 +2,18 @@ const LABELS = {
   insuredName: [
     'insured full name', 'insured name', 'Name of the Policy Holder', 'life assured name', 'life assured',
     'name of life assured', 'policyholder name', 'name of insured', 'policyholder',
+    'name of the policy holder', 'name of policy holder', 'policy holder name',
     'proposer name', 'customer name', 'name of proposer',
   ],
-  dob: [
-    'date of birth', 'dob', 'd.o.b', 'birth date', 'life assured dob',
+  age: [
+    'age of life assured', 'age of insured', 'age at entry', 'entry age', 'age',
+  ],
+  gender: [
+    'gender', 'sex of life assured', 'life assured gender',
+  ],
+  smokerStatus: [
+    'tobacco smoker status', 'tobacco status', 'smoker status', 'smoking status',
+    'smoking habit', 'tobacco use',
   ],
   nomineeName: [
     'nominee name', 'nominee full name', 'name of nominee', 'beneficiary name',
@@ -18,6 +26,12 @@ const LABELS = {
   policyNumber: [
     'policy number', 'policy no', 'policy no.', 'policy #', 'contract number',
     'certificate number', 'policy id',
+  ],
+  policyName: [
+    'policy name', 'product name', 'plan name', 'name of policy',
+  ],
+  policyTerm: [
+    'policy term years', 'policy term', 'term of policy', 'policy duration',
   ],
   sumAssured: [
     'sum assured', 'sum insured', 'basic sum assured', 'base sum assured',

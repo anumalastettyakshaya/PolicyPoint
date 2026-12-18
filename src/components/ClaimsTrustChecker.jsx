@@ -6,12 +6,12 @@ const EMPTY_FIELDS = {
   insuredName: '',
   age: '',
   gender: '',
-  tobacco: '',
-  policyName: '',
-  policyTerm: '',
+  smokerStatus: '',
   nomineeName: '',
   nomineeRelationship: '',
   policyNumber: '',
+  policyName: '',
+  policyTerm: '',
   sumAssured: '',
   premium: '',
   paymentFrequency: '',
@@ -22,12 +22,12 @@ const FIELD_LABELS = [
   ['insuredName', 'Name of the Policy Holder'],
   ['age', 'Age'],
   ['gender', 'Gender'],
-  ['tobacco', 'Tobacco / Smoker Status'],
+  ['smokerStatus', 'Tobacco / Smoker Status'],
+  ['nomineeName', 'Nominee Name'],
+  ['nomineeRelationship', 'Nominee Relationship'],
+  ['policyNumber', 'Fictional policy number'],
   ['policyName', 'Policy Name'],
   ['policyTerm', 'Policy Term (Years)'],
-  ['nomineeName', 'Nominee name'],
-  ['nomineeRelationship', 'Nominee relationship'],
-  ['policyNumber', 'Fictional policy number'],
   ['sumAssured', 'Sum assured'],
   ['premium', 'Premium'],
   ['paymentFrequency', 'Mode of Premium Payment'],
@@ -70,7 +70,6 @@ export default function ClaimsTrustChecker({ service = aiTrustAdapter }) {
     <section className="pp-claims abhaya-card" aria-label="Claims Trust Test">
       <header className="pp-panel-header">
         <div>
-          
           <h2>Policy Details &amp; Document Upload</h2>
         </div>
       </header>
@@ -81,7 +80,8 @@ export default function ClaimsTrustChecker({ service = aiTrustAdapter }) {
             <label key={key}>
               {label}
               <input
-                type="text"
+                type={['age', 'policyTerm'].includes(key) ? 'number' : 'text'}
+                min={['age', 'policyTerm'].includes(key) ? '0' : undefined}
                 value={fields[key]}
                 onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))}
               />

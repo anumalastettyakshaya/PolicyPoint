@@ -64,11 +64,11 @@ export default function ExploreCataloguePage() {
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
         {/* Header Banner */}
-        <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md sm:flex-row sm:items-center">
+        <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-3xl bg-abhaya-maroon p-5 text-white shadow-md sm:flex-row sm:items-center sm:p-8">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             </span>
-            <h1 className="mt-3 text-3xl font-extrabold">Explore Available Life Insurance Plans</h1>
+            <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">Explore Available Life Insurance Plans</h1>
           </div>
           <Link
             to="/assess"
@@ -198,6 +198,7 @@ export default function ExploreCataloguePage() {
 
                   <Link
                     to={`/plans/${id}`}
+                    state={{ from: "explore" }}
                     className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
                   >
                     See Details <ArrowRight className="h-4 w-4" />
