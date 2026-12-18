@@ -72,13 +72,8 @@ export default function ClaimsTrustChecker({ service = aiTrustAdapter }) {
         <div>
           
           <h2>Policy Details &amp; Document Upload</h2>
-          <p>Compare sample policy details with text found in a fictional document.</p>
         </div>
       </header>
-      <div className="pp-warning" role="note">
-        Use fictional sample documents only. Never select a real policy, Aadhaar, PAN, or other personal document.
-        OCR runs in this browser; selected files and transcripts are not uploaded or saved.
-      </div>
 
       <form onSubmit={verify} className="pp-claims-form">
         <div className="pp-field-grid">

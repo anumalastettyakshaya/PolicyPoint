@@ -1,139 +1,170 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogOut, UserCircle } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Menu, X, UserCircle, LogOut } from "lucide-react";
 import LanguageSwitcher from "../LanguageSwitcher";
 
-const NAV_TABS = [
-  { key: "plans", label: "Plans", to: "/explore" },
-  { key: "getPlan", label: "Get a Plan", to: "/assess" },
-  { key: "advisorBooking", label: "Advisor Booking", to: "/advisors" },
-  { key: "claimStressTest", label: "Claim Stress Test", to: "/claims-check" },
+const NAV_LINKS = [
+  { to: "/explore", label: "Plans" },
+  { to: "/assess", label: "Get a Plan" },
+  { to: "/advisors", label: "Advisor Booking" },
+  { to: "/claims-check", label: "Claim Stress Test" },
 ];
 
-export default function Navbar({ passportName, onOpenPassport }) {
-  const { pathname } = useLocation();
+export default function Navbar({ language, onLanguageChange }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
   const navigate = useNavigate();
-  const { t } = useTranslation();
 
   const storedUser = (() => {
     try {
-      return JSON.parse(sessionStorage.getItem("abhaya_user"));
+      return JSON.parse(sessionStorage.getItem("abhaya_user")) || null;
     } catch {
       return null;
     }
   })();
 
-  const isLoggedIn = Boolean(storedUser);
-  const isLanding = pathname === "/";
-
-  const displayName =
-    passportName || storedUser?.name || storedUser?.email || "Member";
-
   const handleLogout = () => {
     sessionStorage.removeItem("abhaya_user");
-    navigate("/");
+    setMenuOpen(false);
+    navigate("/auth?mode=login");
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-abhaya-peach/50 bg-[#FFF5E8]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5 sm:px-8">
-        <Link to={isLoggedIn ? "/explore" : "/"} className="flex items-center gap-2.5">
+    <header className="sticky top-0 z-50 border-b border-abhaya-peach/60 bg-[#FFF8F0]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+        {/* Logo */}
+        <Link
+          to="/"
+          onClick={() => setMenuOpen(false)}
+          className="flex shrink-0 items-center gap-2.5"
+        >
           <img
             src="/images/logo.png"
-            alt="AbhayaBima Logo"
-            className="h-9 w-auto object-contain"
+            alt="AbhayaBima"
+            className="h-9 w-9 rounded-lg object-contain"
           />
-          <div>
-            <span className="text-xl font-extrabold tracking-tight text-abhaya-maroon">
-              Abhaya<span className="text-abhaya-orange">Bhima</span>
-            </span>
-            <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-abhaya-ink/55">
-              {t("nav.tagline", "Life Insurance Clarity")}
+          <div className="leading-tight">
+            <p className="text-lg font-extrabold tracking-tight text-abhaya-maroon">
+              Abhaya<span className="text-abhaya-orange">Bima</span>
+            </p>
+            <p className="hidden text-[9px] font-bold uppercase tracking-widest text-abhaya-ink/60 sm:block">
+              Life Insurance Clarity
             </p>
           </div>
         </Link>
 
-        {/* Landing page anchor links */}
-        {isLanding && !isLoggedIn && (
-          <nav className="hidden items-center gap-8 md:flex">
-            <a href="#how-it-works" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              {t("nav.howItWorks", "How it works")}
-            </a>
-            <a href="#features" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              {t("nav.features", "Features")}
-            </a>
-            <a href="#why-us" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              {t("nav.whyUs", "Why AbhayaBima")}
-            </a>
-          </nav>
-        )}
+        {/* Desktop Nav Links (all visible, no clipping) */}
+        <nav className="hidden items-center gap-5 lg:flex">
+          {NAV_LINKS.map((link) => {
+            const active = location.pathname === link.to;
+            return (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`whitespace-nowrap text-sm font-bold transition ${
+                  active
+                    ? "text-abhaya-orange underline decoration-2 underline-offset-8"
+                    : "text-abhaya-maroon hover:text-abhaya-orange"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
 
-        {/* Logged-in: Strictly 4 Clean Tabs */}
-        {isLoggedIn && (
-          <nav className="hidden items-center gap-2 md:flex">
-            {NAV_TABS.map((tab) => {
-              const active =
-                pathname === tab.to ||
-                (tab.to === "/assess" &&
-                  ["/coverage", "/recommendations"].includes(pathname)) ||
-                (tab.to === "/assess" && pathname.startsWith("/plans/"));
+        {/* Desktop Right Actions */}
+        <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
+          <LanguageSwitcher value={language} onChange={onLanguageChange} />
+          {storedUser ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFEAD6] px-4 py-1.5 text-sm font-bold text-abhaya-maroon">
+                <UserCircle className="h-4 w-4 text-abhaya-orange" />
+                {storedUser.name || storedUser.email?.split("@")[0] || "User"}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 rounded-full border border-abhaya-maroon bg-transparent px-4 py-1.5 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
+              >
+                <LogOut className="h-4 w-4" /> Logout
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/auth?mode=login"
+              className="rounded-full bg-abhaya-maroon px-4 py-1.5 text-xs font-bold text-white transition hover:bg-abhaya-orange"
+            >
+              Login
+            </Link>
+          )}
+        </div>
 
+        {/* Mobile / Tablet Hamburger Button */}
+        <div className="flex items-center gap-2 lg:hidden">
+          <LanguageSwitcher value={language} onChange={onLanguageChange} />
+          <button
+            type="button"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-abhaya-peach bg-white text-abhaya-maroon shadow-sm transition hover:border-abhaya-orange"
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile / Tablet Dropdown Menu */}
+      {menuOpen && (
+        <div className="border-t border-abhaya-peach/60 bg-white px-4 py-4 shadow-lg lg:hidden">
+          <nav className="flex flex-col space-y-2">
+            {NAV_LINKS.map((link) => {
+              const active = location.pathname === link.to;
               return (
                 <Link
-                  key={tab.to}
-                  to={tab.to}
-                  className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                  key={link.to}
+                  to={link.to}
+                  onClick={() => setMenuOpen(false)}
+                  className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
                     active
-                      ? "bg-abhaya-maroon text-white shadow-sm"
-                      : "text-abhaya-ink/80 hover:bg-abhaya-cream hover:text-abhaya-maroon"
+                      ? "bg-abhaya-cream text-abhaya-orange"
+                      : "text-abhaya-maroon hover:bg-[#FFF8F0]"
                   }`}
                 >
-                  {t(`nav.${tab.key}`, tab.label)}
+                  {link.label}
                 </Link>
               );
             })}
           </nav>
-        )}
 
-        {/* Right Actions */}
-        {isLoggedIn ? (
-          <div className="flex items-center gap-3">
-            <LanguageSwitcher />
-            <button
-              type="button"
-              onClick={onOpenPassport}
-              aria-label={`Open profile for ${displayName}`}
-              className="hidden items-center gap-1.5 rounded-full bg-abhaya-cream/70 px-3 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-cream sm:inline-flex"
-            >
-              <UserCircle className="h-4 w-4 text-abhaya-orange" />
-              <span>{displayName}</span>
-            </button>
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-full border border-abhaya-maroon px-4 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
-            >
-              <LogOut className="h-3.5 w-3.5" /> {t("nav.logout", "Logout")}
-            </button>
+          <div className="mt-4 flex flex-col gap-2 border-t border-abhaya-peach/50 pt-4">
+            {storedUser ? (
+              <>
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FFEAD6] px-4 py-1.5 text-sm font-bold text-abhaya-maroon">
+                  <UserCircle className="h-4 w-4 text-abhaya-orange" />
+                  {storedUser.name || storedUser.email || "User"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-abhaya-maroon bg-transparent px-4 py-2 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
+                >
+                  <LogOut className="h-4 w-4" /> Logout
+                </button>
+              </>
+            ) : (
+              <Link
+                to="/auth?mode=login"
+                onClick={() => setMenuOpen(false)}
+                className="w-full rounded-full bg-abhaya-maroon px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-abhaya-orange"
+              >
+                Login / Sign Up
+              </Link>
+            )}
           </div>
-        ) : (
-          <div className="flex items-center gap-2.5">
-            <LanguageSwitcher />
-            <Link
-              to="/auth?mode=login"
-              className="rounded-full border border-abhaya-maroon px-5 py-1.5 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-cream/60"
-            >
-              {t("nav.login", "Login")}
-            </Link>
-            <Link
-              to="/auth?mode=signup"
-              className="rounded-full bg-abhaya-maroon px-5 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-abhaya-orange"
-            >
-              {t("nav.signup", "Sign Up")}
-            </Link>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   );
 }

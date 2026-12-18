@@ -1,6 +1,51 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
-import { Calendar, CheckCircle2, Mail, UserCheck, Clock, Star } from "lucide-react";
+import { Calendar, CheckCircle2, Mail, UserCheck, Clock, Star, X, SlidersHorizontal } from "lucide-react";
+
+const SPECIALISATION_LABELS = {
+  term_protection: "Term Protection",
+  women_and_homemakers: "Women & Homemakers",
+  first_time_buyers: "First-Time Buyers",
+  gig_and_self_employed: "Gig & Self-Employed",
+  senior_citizens: "Senior Citizens",
+  retirement_planning: "Retirement Planning",
+  nri_clients: "NRI Clients",
+  ulip_and_investments: "ULIP & Investments",
+  child_planning: "Child Planning",
+  high_net_worth: "High Net Worth",
+  whole_life_and_legacy: "Whole Life & Legacy",
+  home_loan_protection: "Home Loan Protection",
+  endowment_and_savings: "Endowment & Savings",
+  business_owners: "Business Owners",
+  claims_and_policy_servicing: "Claims & Policy Servicing",
+};
+
+function humanizeToken(token) {
+  const clean = String(token || "").trim().toLowerCase();
+  if (!clean) return "";
+  if (SPECIALISATION_LABELS[clean]) return SPECIALISATION_LABELS[clean];
+  return clean
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function parseList(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
+  return String(val)
+    .replace(/^\{|\}$/g, "")
+    .replace(/"/g, "")
+    .split(/[;,]/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function formatList(val, fallback = "", humanize = false) {
+  const items = parseList(val);
+  if (items.length === 0) return fallback;
+  return (humanize ? items.map(humanizeToken) : items).join(", ");
+}
 
 function makeBookingId(email) {
   const cleanPrefix =
@@ -13,23 +58,10 @@ function makeBookingId(email) {
   return `ABH-${cleanPrefix}-${shortCode}`;
 }
 
-function formatList(val, fallback = "") {
-  if (!val) return fallback;
-  if (Array.isArray(val)) return val.filter(Boolean).join(", ") || fallback;
-  return String(val)
-    .replace(/^\{|\}$/g, "")
-    .replace(/"/g, "")
-    .replace(/,/g, ", ")
-    .replace(/\s+/g, " ")
-    .trim() || fallback;
-}
-
 function formatSlotLabel(slot) {
   if (!slot?.slot_start) return "Consultation Slot";
-
   const start = new Date(slot.slot_start);
   const end = slot.slot_end ? new Date(slot.slot_end) : null;
-
   if (Number.isNaN(start.getTime())) return String(slot.slot_start);
 
   const datePart = start.toLocaleDateString("en-IN", {
@@ -37,13 +69,11 @@ function formatSlotLabel(slot) {
     month: "short",
     day: "numeric",
   });
-
   const startTime = start.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
   });
-
   const endTime =
     end && !Number.isNaN(end.getTime())
       ? end.toLocaleTimeString("en-IN", {
@@ -52,11 +82,30 @@ function formatSlotLabel(slot) {
           hour12: true,
         })
       : "";
-
   return endTime ? `${datePart} • ${startTime} – ${endTime}` : `${datePart} • ${startTime}`;
 }
 
+// Maps plan categories/names coming from ?plan=... to advisor specialisation keys
+function matchesPlanFilter(adv, planFilter) {
+  const needle = planFilter.toLowerCase();
+  const specs = parseList(adv.specialisations).map((s) => s.toLowerCase());
+  const specText = specs.join(" ");
+
+  if (needle.includes("term") && specs.includes("term_protection")) return true;
+  if (needle.includes("ulip") && specs.includes("ulip_and_investments")) return true;
+  if ((needle.includes("endowment") || needle.includes("saving")) && specs.includes("endowment_and_savings")) return true;
+  if ((needle.includes("whole") || needle.includes("legacy")) && specs.includes("whole_life_and_legacy")) return true;
+
+  return (
+    specText.includes(needle) ||
+    needle.split(/\s+/).some((w) => w.length > 3 && specText.includes(w))
+  );
+}
+
 export default function AdvisorsBookingPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const planFilter = (searchParams.get("plan") || "").trim();
+
   const [advisors, setAdvisors] = useState([]);
   const [slotsByAdvisor, setSlotsByAdvisor] = useState({});
   const [selectedSlot, setSelectedSlot] = useState({});
@@ -64,6 +113,11 @@ export default function AdvisorsBookingPage() {
   const [bookingBusy, setBookingBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+
+  // Optional browse filters
+  const [langFilter, setLangFilter] = useState("");
+  const [specFilter, setSpecFilter] = useState("");
+  const [modeFilter, setModeFilter] = useState("");
 
   const storedUser = (() => {
     try {
@@ -116,6 +170,63 @@ export default function AdvisorsBookingPage() {
   useEffect(() => {
     loadAdvisors();
   }, []);
+
+  // Build dropdown options dynamically from the loaded advisors
+  const filterOptions = useMemo(() => {
+    const langs = new Set();
+    const specs = new Set();
+    const modes = new Set();
+
+    advisors.forEach((adv) => {
+      parseList(adv.languages).forEach((l) => langs.add(l));
+      parseList(adv.specialisations).forEach((s) => specs.add(s));
+      parseList(adv.consultation_modes).forEach((m) => modes.add(m.toLowerCase()));
+    });
+
+    return {
+      languages: Array.from(langs).sort(),
+      specialisations: Array.from(specs).sort(),
+      modes: Array.from(modes).sort(),
+    };
+  }, [advisors]);
+
+  const visibleAdvisors = useMemo(() => {
+    let list = advisors;
+
+    if (planFilter) {
+      const matched = list.filter((adv) => matchesPlanFilter(adv, planFilter));
+      if (matched.length > 0) list = matched;
+    }
+
+    if (langFilter) {
+      list = list.filter((adv) =>
+        parseList(adv.languages).some((l) => l.toLowerCase() === langFilter.toLowerCase())
+      );
+    }
+
+    if (specFilter) {
+      list = list.filter((adv) =>
+        parseList(adv.specialisations).some((s) => s.toLowerCase() === specFilter.toLowerCase())
+      );
+    }
+
+    if (modeFilter) {
+      list = list.filter((adv) =>
+        parseList(adv.consultation_modes).some((m) => m.toLowerCase() === modeFilter.toLowerCase())
+      );
+    }
+
+    return list;
+  }, [advisors, planFilter, langFilter, specFilter, modeFilter]);
+
+  const hasActiveFilters = Boolean(planFilter || langFilter || specFilter || modeFilter);
+
+  const clearAllFilters = () => {
+    if (planFilter) setSearchParams({});
+    setLangFilter("");
+    setSpecFilter("");
+    setModeFilter("");
+  };
 
   const handleBook = async (advisor) => {
     const advId = advisor.advisor_id;
@@ -170,12 +281,87 @@ export default function AdvisorsBookingPage() {
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-8 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+        <div className="mb-6 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
           <h1 className="text-3xl font-extrabold">Advisor Booking</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
             Choose a specialist and pick an available date &amp; time slot. Booked slots update live for everyone.
           </p>
         </div>
+
+        {/* Optional Filters Bar */}
+        {!loading && advisors.length > 0 && (
+          <div className="mb-6 rounded-2xl border border-abhaya-peach/70 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-abhaya-maroon">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-abhaya-orange" /> Filter:
+              </span>
+
+              <select
+                value={specFilter}
+                onChange={(e) => setSpecFilter(e.target.value)}
+                className="rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3 py-1.5 text-xs font-bold text-abhaya-maroon focus:border-abhaya-orange focus:outline-none"
+              >
+                <option value="">All Specialisations</option>
+                {filterOptions.specialisations.map((s) => (
+                  <option key={s} value={s}>
+                    {humanizeToken(s)}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={langFilter}
+                onChange={(e) => setLangFilter(e.target.value)}
+                className="rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3 py-1.5 text-xs font-bold text-abhaya-maroon focus:border-abhaya-orange focus:outline-none"
+              >
+                <option value="">All Languages</option>
+                {filterOptions.languages.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={modeFilter}
+                onChange={(e) => setModeFilter(e.target.value)}
+                className="rounded-xl border border-abhaya-peach bg-[#FFF9F2] px-3 py-1.5 text-xs font-bold text-abhaya-maroon focus:border-abhaya-orange focus:outline-none"
+              >
+                <option value="">All Modes</option>
+                {filterOptions.modes.map((m) => (
+                  <option key={m} value={m}>
+                    {humanizeToken(m)}
+                  </option>
+                ))}
+              </select>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="ml-auto inline-flex items-center gap-1 rounded-full border border-abhaya-maroon px-3 py-1 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" /> Reset Filters
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {planFilter && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-abhaya-orange/40 bg-[#FFF9F2] px-5 py-3 text-sm text-abhaya-maroon">
+            <span>
+              Showing advisors specialized in <strong>{planFilter}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSearchParams({})}
+              className="inline-flex items-center gap-1 rounded-full border border-abhaya-maroon px-3 py-1 text-xs font-bold hover:bg-abhaya-maroon hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" /> Show All Advisors
+            </button>
+          </div>
+        )}
 
         {booking && (
           <div className="mb-8 rounded-2xl border-2 border-abhaya-orange bg-abhaya-cream/70 p-6 text-abhaya-maroon shadow-sm">
@@ -213,14 +399,27 @@ export default function AdvisorsBookingPage() {
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center text-sm text-abhaya-ink/70">
             Loading advisors and slots from Supabase...
           </div>
+        ) : visibleAdvisors.length === 0 ? (
+          <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-12 text-center">
+            <p className="text-sm font-bold text-abhaya-maroon">
+              No advisors match the selected filters.
+            </p>
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="abhaya-btn-primary mt-4 inline-flex items-center gap-1.5 px-5 py-2 text-xs"
+            >
+              Show All Advisors
+            </button>
+          </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {advisors.map((adv) => {
+            {visibleAdvisors.map((adv) => {
               const advId = adv.advisor_id;
               const slots = slotsByAdvisor[advId] || [];
-              const specs = formatList(adv.specialisations, "Life Insurance Specialist");
+              const specs = formatList(adv.specialisations, "Life Insurance Specialist", true);
               const langs = formatList(adv.languages, "English");
-              const modes = formatList(adv.consultation_modes);
+              const modes = formatList(adv.consultation_modes, "", true);
 
               return (
                 <div key={advId} className="abhaya-card flex flex-col justify-between p-6">
@@ -232,10 +431,7 @@ export default function AdvisorsBookingPage() {
                       </h2>
                     </div>
 
-                    {/* Specialisations right below the advisor name */}
-                    <p className="mt-2 text-sm font-bold text-abhaya-orange">
-                      {specs}
-                    </p>
+                    <p className="mt-2 text-sm font-bold text-abhaya-orange">{specs}</p>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-abhaya-ink/70">
                       {adv.years_experience > 0 && (
