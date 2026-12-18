@@ -1,0 +1,48 @@
+export const SAMPLE_PROTECTION_PASSPORT = {
+  passportId: "PP-2026-8F4A-91C0",
+  version: "1.4.0",
+  lastUpdatedIso: "2026-12-18T07:09:00.000Z",
+  insurerNeutral: true,
+  ownerControlled: true,
+  personal: {
+    fullName: "Sahasra Maheshwaram",
+    dateOfBirth: "2008-08-29",
+    gender: "Female",
+    email: "sahasra.m@example.org",
+    phone: "+91 98XXX XXXXX",
+    cityCountry: "Hyderabad, India",
+    citizenshipOrResidency: "India (Resident)",
+  },
+  health: {
+    heightCm: 163,
+    weightKg: 54,
+    bloodGroup: "O+",
+    preExistingConditions: ["None reported"],
+    medications: ["None"],
+    surgeriesLast5Years: ["None"],
+    familyHistoryNotes: "No early-onset cardiac or diabetes history reported.",
+  },
+  lifestyle: {
+    smokingStatus: "Never",
+    alcoholFrequency: "None",
+    exerciseDaysPerWeek: 4,
+    occupation: "Student (CSE - AI&ML)",
+    hazardousActivities: ["None"],
+  },
+  sharedGrants: [
+    {
+      insurerName: "NeutralLife Underwriters",
+      grantedAt: "2026-11-10",
+      expiresAt: "2027-05-10",
+      scope: "Health + Lifestyle",
+      active: true,
+    },
+    {
+      insurerName: "HarborShield Assurance",
+      grantedAt: "2026-09-01",
+      expiresAt: "2026-12-01",
+      scope: "Summary Only",
+      active: false,
+    },
+  ],
+};

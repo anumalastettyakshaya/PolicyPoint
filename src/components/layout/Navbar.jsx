@@ -9,7 +9,7 @@ const NAV_TABS = [
   { label: "Claim Stress Test", to: "/claims-check" },
 ];
 
-export default function Navbar() {
+export default function Navbar({ passportName, onOpenPassport }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -23,6 +23,9 @@ export default function Navbar() {
 
   const isLoggedIn = Boolean(storedUser);
   const isLanding = pathname === "/";
+
+  const displayName =
+    passportName || storedUser?.name || storedUser?.email || "Member";
 
   const handleLogout = () => {
     sessionStorage.removeItem("abhaya_user");
@@ -93,10 +96,15 @@ export default function Navbar() {
         {/* Right Actions */}
         {isLoggedIn ? (
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full bg-abhaya-cream/70 px-3 py-1.5 text-xs font-bold text-abhaya-maroon sm:inline-flex">
+            <button
+              type="button"
+              onClick={onOpenPassport}
+              aria-label={`Open profile for ${displayName}`}
+              className="hidden items-center gap-1.5 rounded-full bg-abhaya-cream/70 px-3 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-cream sm:inline-flex"
+            >
               <UserCircle className="h-4 w-4 text-abhaya-orange" />
-              {storedUser.name || storedUser.email || "Member"}
-            </span>
+              <span>{displayName}</span>
+            </button>
             <button
               onClick={handleLogout}
               className="inline-flex items-center gap-1.5 rounded-full border border-abhaya-maroon px-4 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
