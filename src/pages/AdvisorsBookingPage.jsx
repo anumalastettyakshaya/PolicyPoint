@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { Calendar, CheckCircle2, Mail, UserCheck, Clock } from "lucide-react";
 
@@ -56,6 +57,9 @@ function formatSlotLabel(slot) {
 }
 
 export default function AdvisorsBookingPage() {
+  const { state: navigationState } = useLocation();
+  const planSpecialisation = navigationState?.planSpecialisation;
+  const planName = navigationState?.planName;
   const [advisors, setAdvisors] = useState([]);
   const [slotsByAdvisor, setSlotsByAdvisor] = useState({});
   const [selectedSlot, setSelectedSlot] = useState({});
@@ -73,6 +77,17 @@ export default function AdvisorsBookingPage() {
   })();
 
   const userEmail = storedUser.email || "guest@abhayabima.in";
+  const visibleAdvisors = planSpecialisation
+    ? advisors.filter((advisor) => {
+        const specialisations = Array.isArray(advisor.specialisations)
+          ? advisor.specialisations
+          : [advisor.specialisation || advisor.specialization || ""];
+        return specialisations.some(
+          (specialisation) =>
+            String(specialisation).toLowerCase() === planSpecialisation.toLowerCase()
+        );
+      })
+    : advisors;
 
   async function loadAdvisors() {
     setLoading(true);
@@ -167,7 +182,9 @@ export default function AdvisorsBookingPage() {
         <div className="mb-8 rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
           <h1 className="text-3xl font-extrabold">Advisor Booking</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
-            Choose a specialist and pick an available date &amp; time slot. Booked slots update live for everyone.
+            {planSpecialisation && planName
+              ? `Specialists for ${planName}. Pick an available date & time slot.`
+              : "Choose a specialist and pick an available date & time slot. Booked slots update live for everyone."}
           </p>
         </div>
 
@@ -208,8 +225,9 @@ export default function AdvisorsBookingPage() {
             Loading advisors and slots from Supabase...
           </div>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {advisors.map((adv) => {
+          visibleAdvisors.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {visibleAdvisors.map((adv) => {
               const advId = adv.advisor_id || adv.id;
               const slots = slotsByAdvisor[advId] || [];
               return (
@@ -302,7 +320,12 @@ export default function AdvisorsBookingPage() {
                 </div>
               );
             })}
-          </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-8 text-center text-sm text-abhaya-ink/70">
+              No advisors are listed for this plan specialization.
+            </div>
+          )
         )}
       </div>
     </div>

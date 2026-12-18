@@ -42,16 +42,11 @@ export default function AuthPage() {
 
   return (
     <div className="relative flex min-h-[calc(100vh-64px)] items-center justify-center overflow-hidden bg-abhaya-maroon px-4 py-12">
-      <img
-        src="/images/bg-family-glow.jpg"
-        alt="Family protection"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
-      />
       <div className="relative w-full max-w-md rounded-3xl border border-abhaya-peach/40 bg-white/95 p-8 shadow-2xl backdrop-blur-md">
         <div className="mb-6 text-center">
           <img
             src="/images/logo.png"
-            alt="AbhayaBhima"
+            alt="AbhayaBima"
             className="mx-auto mb-3 h-12 w-auto object-contain"
           />
           <h1 className="text-2xl font-extrabold text-abhaya-maroon">
@@ -59,8 +54,8 @@ export default function AuthPage() {
           </h1>
           <p className="mt-1 text-sm text-abhaya-ink/70">
             {mode === "login"
-              ? "Sign in to access your AbhayaBhima dashboard."
-              : "Join AbhayaBhima for transparent, personalized plans."}
+              ? "Sign in to access your AbhayaBima dashboard."
+              : "Join AbhayaBima for transparent, personalized plans."}
           </p>
         </div>
 
