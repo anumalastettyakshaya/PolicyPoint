@@ -86,7 +86,7 @@ export default function AssessmentPage() {
         setValidationErrors(result?.validation?.errors ?? [{ message: "Please review the highlighted fields before calculating." }]);
         return;
       }
-      setAutoScrollNeeded(true);
+      navigate("/coverage");
     } catch (err) {
       setValidationErrors([{ message: err?.message || "Unable to calculate coverage right now. Please try again." }]);
     } finally {
