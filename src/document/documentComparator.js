@@ -1,4 +1,4 @@
-import { buildClaimsTrustReport } from './reportBuilder.js';
+﻿import { buildClaimsTrustReport } from './reportBuilder.js';
 
 export const COMPARISON_STATUSES = Object.freeze({
   MATCH: 'MATCH',
@@ -84,7 +84,7 @@ const MONTHS = {
 
 function normalizeCurrencyAmount(text) {
   const cleaned = text
-    .replace(/^(?:rs\.?|inr|₹)\s*/i, '')
+    .replace(/^(?:rs\.?|inr|â‚¹)\s*/i, '')
     .replace(/\/-$/g, '')
     .replace(/,/g, '');
   const numericMatch = cleaned.match(/\d+(?:\.\d+)?/);
@@ -110,10 +110,10 @@ function normalizeDate(text) {
 }
 
 function normalizeValue(field, value) {
-  const text = String(value ?? '').trim().toLowerCase();
+  const text = String(value ?? '').trim();
   if (['sumAssured', 'premium'].includes(field)) return normalizeCurrencyAmount(text);
   if (field === 'paymentFrequency' || field === 'nomineeRelationship') {
-    return text.replace(/[^a-z]/g, '');
+    return text.replace(/[^A-Za-z]/g, '');
   }
   if (field === 'dob' || field === 'policyStartDate') return normalizeDate(text);
   return text.replace(/\s+/g, ' ');
@@ -190,7 +190,7 @@ export function comparePolicyFields(enteredFields = {}, extractedFields = {}) {
     if (!extractedValue) {
       status = COMPARISON_STATUSES.NOT_FOUND;
       explanation = `${label} could not be found or extracted from the uploaded document. It may use a different label format, appear on another schedule page, or be unreadable.`;
-      nextAction = 'Check the original policy document manually—do not assume the entered value is verified.';
+      nextAction = 'Check the original policy document manuallyâ€”do not assume the entered value is verified.';
     } else if (!enteredValue) {
       status = COMPARISON_STATUSES.NEEDS_MANUAL_REVIEW;
       explanation = `The uploaded document lists "${extractedValue}"${pageRef}, but no value was entered in the form to verify it against.`;
@@ -233,3 +233,4 @@ export function comparePolicyFields(enteredFields = {}, extractedFields = {}) {
 }
 
 export { buildClaimsTrustReport };
+

@@ -1,13 +1,41 @@
-const LABELS = {
-  insuredName: ['insured full name', 'insured name', 'life assured', 'name of life assured', 'policyholder name', 'name of insured', 'policyholder'],
-  dob: ['date of birth', 'dob', 'birth date'],
-  nomineeName: ['nominee name', 'nominee full name', 'nominee'],
-  nomineeRelationship: ['nominee relationship', 'relationship with nominee', 'relationship'],
-  policyNumber: ['policy number', 'policy no', 'policy no.'],
-  sumAssured: ['sum assured', 'sum insured', 'basic sum assured'],
-  premium: ['premium amount', 'modal premium', 'annual premium', 'monthly premium', 'half-yearly premium', 'quarterly premium', 'premium'],
-  paymentFrequency: ['payment frequency', 'premium frequency', 'premium mode', 'payment mode'],
-  policyStartDate: ['policy start date', 'commencement date', 'date of commencement', 'risk commencement date', 'inception date'],
+﻿const LABELS = {
+  insuredName: [
+    'insured full name', 'insured name', 'life assured name', 'life assured',
+    'name of life assured', 'policyholder name', 'name of insured', 'policyholder',
+    'proposer name', 'customer name', 'name of proposer',
+  ],
+  dob: [
+    'date of birth', 'dob', 'd.o.b', 'birth date', 'life assured dob',
+  ],
+  nomineeName: [
+    'nominee name', 'nominee full name', 'name of nominee', 'beneficiary name',
+    'beneficiary', 'nominee',
+  ],
+  nomineeRelationship: [
+    'nominee relationship', 'relationship with nominee', 'relationship with life assured',
+    'relation with nominee', 'relationship', 'relation',
+  ],
+  policyNumber: [
+    'policy number', 'policy no', 'policy no.', 'policy #', 'contract number',
+    'certificate number', 'policy id',
+  ],
+  sumAssured: [
+    'sum assured', 'sum insured', 'basic sum assured', 'base sum assured',
+    'coverage amount', 'cover amount', 'death benefit',
+  ],
+  premium: [
+    'premium amount', 'modal premium', 'annual premium', 'monthly premium',
+    'half-yearly premium', 'quarterly premium', 'installment premium',
+    'total premium', 'premium',
+  ],
+  paymentFrequency: [
+    'payment frequency', 'premium frequency', 'premium mode', 'payment mode',
+    'mode of payment', 'billing frequency',
+  ],
+  policyStartDate: [
+    'policy start date', 'commencement date', 'date of commencement',
+    'risk commencement date', 'inception date', 'effective date', 'start date',
+  ],
 };
 
 function normalizeLabel(label) {

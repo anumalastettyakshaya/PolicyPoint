@@ -1,4 +1,4 @@
-import { COMPARISON_STATUSES } from './documentComparator.js';
+﻿import { COMPARISON_STATUSES } from './documentComparator.js';
 
 export function buildClaimsTrustReport(fields, { pages = [] } = {}) {
   const pageList = Array.isArray(pages) ? pages : [];
@@ -29,16 +29,20 @@ export function buildClaimsTrustReport(fields, { pages = [] } = {}) {
 
   if (fields.length > 0 && matchingFields.length === fields.length) {
     overallStatus = 'ALL_MATCHED';
-    overallTitle = `All ${fields.length} entered policy details match the uploaded document.`;
-    overallExplanation = 'Every entered policy field was extracted from the uploaded document and matched consistently after standard date and currency formatting checks. Note: this confirms document consistency only and does not represent approval of an insurance claim.';
+    overallTitle = 'All details match your policy document!';
+    overallExplanation = `All ${fields.length} entered policy details match the uploaded document exactly (case-sensitive). Everything looks consistent and you can proceed with your claim using these details. Note: this confirms document consistency only and does not represent approval of an insurance claim.`;
+  } else if (fields.length > 0 && matchingFields.length === 0) {
+    overallStatus = 'MISMATCHES_FOUND';
+    overallTitle = 'None of the entered details match the uploaded document.';
+    overallExplanation = 'None of the values you entered matched the uploaded policy document (case-sensitive). Please double-check every form entry and make sure you uploaded the correct policy document.';
   } else if (mismatchingFields.length > 0) {
     overallStatus = 'MISMATCHES_FOUND';
     const mismatchList = mismatchingFields.map((row) => row.field).join(', ');
     const reviewExtra = manualReviewFields.length > 0 || missingFields.length > 0
       ? ` Additionally, ${manualReviewFields.length} field(s) need manual review and ${missingFields.length} field(s) were not found in the extracted text.`
       : '';
-    overallTitle = `${mismatchingFields.length} discrepancy(ies) detected: ${mismatchList}.`;
-    overallExplanation = `The entered values for ${mismatchList} do not match what was extracted from the document. Review each mismatch below alongside the suggested next steps to avoid servicing or claim-processing delays.${reviewExtra}`;
+    overallTitle = `Some details do not match: ${mismatchList}.`;
+    overallExplanation = `The following fields did not match the uploaded document (case-sensitive): ${mismatchList}. Review each mismatch below to fix discrepancies before filing your claim.${reviewExtra}`;
   } else {
     overallStatus = 'REVIEW_REQUIRED';
     overallTitle = 'Manual document review needed for unverified fields.';
