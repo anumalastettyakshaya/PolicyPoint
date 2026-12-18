@@ -23,7 +23,7 @@ const formatINR = (val) => {
 };
 
 export default function RecommendationsPage() {
-  const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
+  const [mode, setMode] = useState("beginner");
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -60,7 +60,7 @@ export default function RecommendationsPage() {
     };
   }, []);
 
-  // Dynamically score each plan against user age/profile
+  // Temporary frontend scoring until Member C connects her real recommendation engine API
   const rankedPlans = useMemo(() => {
     return products
       .map((p) => {
@@ -109,9 +109,57 @@ export default function RecommendationsPage() {
           </span>
           <h1 className="mt-2 text-3xl font-extrabold">Suggested Plans for You</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
-            Click any plan name or button to open its full explanation, charts, and life-event customizer.
+            Compare match scores visually at a glance, then click any plan for full charts and life-event customization.
           </p>
         </div>
+
+        {/* TOP BAR CHART COMPARING ALL MATCHES */}
+        {!loading && !errorMsg && rankedPlans.length > 0 && (
+          <div className="mt-8 rounded-3xl border border-abhaya-peach/60 bg-white p-6 shadow-sm sm:p-8">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-abhaya-maroon">
+                  <BarChart3 className="h-5 w-5 text-abhaya-orange" /> Match Score Comparison
+                </h2>
+                <p className="text-xs text-abhaya-ink/65">
+                  Side-by-side comparison of all suggested plans ranked by profile match %.
+                </p>
+              </div>
+              <span className="rounded-full bg-abhaya-cream/70 px-3 py-1 text-[11px] font-bold text-abhaya-maroon">
+                Top {Math.min(rankedPlans.length, 8)} Plans Shown
+              </span>
+            </div>
+
+            <div className="space-y-3.5">
+              {rankedPlans.slice(0, 8).map((plan, idx) => (
+                <div key={plan.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-12">
+                  <div className="sm:col-span-4">
+                    <Link
+                      to={`/plans/${plan.id}`}
+                      className="truncate text-xs font-extrabold text-abhaya-maroon hover:text-abhaya-orange hover:underline"
+                    >
+                      {plan.name}
+                    </Link>
+                    <p className="text-[10px] font-semibold text-abhaya-ink/50">{plan.type}</p>
+                  </div>
+                  <div className="sm:col-span-7">
+                    <div className="h-4 w-full overflow-hidden rounded-full bg-abhaya-cream/70">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          idx < 3 ? "bg-abhaya-orange" : "bg-abhaya-maroon/80"
+                        }`}
+                        style={{ width: `${plan.matchPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="text-right text-xs font-extrabold text-abhaya-maroon sm:col-span-1">
+                    {plan.matchPct}%
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Mode Toggle */}
         <div className="mt-8 mb-6 flex w-fit items-center gap-1 rounded-full border border-abhaya-peach bg-white p-1.5 shadow-sm">
@@ -152,7 +200,6 @@ export default function RecommendationsPage() {
             No plans found in the Supabase products table.
           </div>
         ) : mode === "beginner" ? (
-          /* ================= BEGINNER VIEW (Cards) ================= */
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {rankedPlans.map((plan) => (
               <div key={plan.id} className="abhaya-card flex flex-col justify-between p-6">
@@ -164,7 +211,6 @@ export default function RecommendationsPage() {
                     </span>
                   </div>
 
-                  {/* Clickable Plan Title Link */}
                   <Link
                     to={`/plans/${plan.id}`}
                     className="group inline-flex items-center gap-1.5 text-lg font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
@@ -203,7 +249,6 @@ export default function RecommendationsPage() {
             ))}
           </div>
         ) : (
-          /* ================= EXPERIENCED VIEW (Comparison Table) ================= */
           <div className="overflow-x-auto rounded-2xl border border-abhaya-peach/60 bg-white shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="bg-abhaya-maroon text-xs uppercase tracking-wider text-white">
