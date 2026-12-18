@@ -39,15 +39,7 @@ export default function LanguageSwitcher() {
       aria-label="Select language"
       value={lang}
       onChange={handleLanguageChange}
-      style={{
-        padding: '6px 10px',
-        borderRadius: '8px',
-        border: '1px solid #d1d5db',
-        backgroundColor: '#fff',
-        color: '#111827',
-        fontSize: '14px',
-        cursor: 'pointer'
-      }}
+      className="cursor-pointer rounded-lg border border-abhaya-peach bg-[#FFF9F2] px-2.5 py-1.5 text-sm text-abhaya-maroon shadow-sm transition hover:border-abhaya-orange focus:border-abhaya-orange focus:outline-none focus:ring-2 focus:ring-abhaya-peach/50"
     >
       <option value="en">English</option>
       <option value="hi">हिन्दी</option>

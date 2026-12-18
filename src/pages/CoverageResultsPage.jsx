@@ -81,11 +81,11 @@ export default function CoverageResultsPage() {
         </Link>
 
         {/* Banner */}
-        <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+        <div className="rounded-3xl bg-abhaya-maroon p-5 text-white shadow-md sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <ShieldCheck className="h-3.5 w-3.5" /> Coverage Analysis
           </span>
-          <h1 className="mt-2 text-3xl font-extrabold">
+          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
             Your Personalized Life Insurance Requirement
           </h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
@@ -104,11 +104,11 @@ export default function CoverageResultsPage() {
         )}
 
         {/* Mode Toggle */}
-        <div className="mt-8 mb-6 flex w-fit items-center gap-1 rounded-full border border-abhaya-peach bg-white p-1.5 shadow-sm">
+        <div className="mt-8 mb-6 flex w-fit max-w-full items-center gap-1 rounded-2xl border border-abhaya-peach bg-white p-1.5 shadow-sm">
           <button
             type="button"
             onClick={() => setMode("beginner")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-5 ${
               mode === "beginner"
                 ? "bg-abhaya-maroon text-white shadow-sm"
                 : "text-abhaya-maroon hover:bg-abhaya-cream/50"
@@ -119,7 +119,7 @@ export default function CoverageResultsPage() {
           <button
             type="button"
             onClick={() => setMode("experienced")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-5 ${
               mode === "experienced"
                 ? "bg-abhaya-orange text-white shadow-sm"
                 : "text-abhaya-maroon hover:bg-abhaya-cream/50"

@@ -5,10 +5,12 @@ import { buildClaimsTrustReport, comparePolicyFields } from '../src/document/doc
 
 test('extracts labelled fields and remembers page references', () => {
   const fields = extractPolicyFields([
-    { pageNumber: 1, text: 'Insured Name: Neel Sample\nDate of Birth: 1990-02-03\nPolicy Number: DEMO-123' },
+    { pageNumber: 1, text: 'Insured Name: Neel Sample\nAge: 36\nGender: Female\nPolicy Number: DEMO-123' },
     { pageNumber: 2, text: 'Nominee Name: Mira Sample\nSum Assured: Rs 1,000,000' },
   ]);
   assert.deepEqual(fields.insuredName, { value: 'Neel Sample', page: 1 });
+  assert.deepEqual(fields.age, { value: '36', page: 1 });
+  assert.deepEqual(fields.gender, { value: 'Female', page: 1 });
   assert.deepEqual(fields.nomineeName, { value: 'Mira Sample', page: 2 });
   assert.deepEqual(fields.sumAssured, { value: 'Rs 1,000,000', page: 2 });
 });
@@ -16,28 +18,40 @@ test('extracts labelled fields and remembers page references', () => {
 test('compares all requested fields into matching, mismatching and missing states', () => {
   const entered = {
     insuredName: 'Neel Sample',
-    dob: '1990-02-03',
+    age: '36',
+    gender: 'Female',
+    smokerStatus: 'Non-smoker',
     policyNumber: 'DEMO-123',
+    policyName: 'Sample Term',
+    policyTerm: '20',
     sumAssured: '1000000',
     premium: '12000',
   };
   const extracted = {
     insuredName: { value: 'Neel Sample', page: 1 },
-    dob: { value: '1990-02-03', page: 1 },
+    age: { value: '36 years', page: 1 },
+    gender: { value: 'female', page: 1 },
+    smokerStatus: { value: 'Non smoker', page: 1 },
     policyNumber: { value: 'DEMO-999', page: 1 },
+    policyName: { value: 'Sample Term', page: 1 },
+    policyTerm: { value: '20 years', page: 1 },
     sumAssured: { value: 'Rs 1,000,000', page: 2 },
     premium: { value: 'Rs 10,000', page: 2 },
   };
   const rows = comparePolicyFields(entered, extracted);
   const report = buildClaimsTrustReport(rows);
 
-  assert.equal(rows.length, 9);
+  assert.equal(rows.length, 13);
   assert.equal(rows.find((row) => row.key === 'insuredName').status, 'MATCH');
+  assert.equal(rows.find((row) => row.key === 'age').status, 'MATCH');
+  assert.equal(rows.find((row) => row.key === 'gender').status, 'MATCH');
+  assert.equal(rows.find((row) => row.key === 'smokerStatus').status, 'MATCH');
+  assert.equal(rows.find((row) => row.key === 'policyTerm').status, 'MATCH');
   assert.equal(rows.find((row) => row.key === 'policyNumber').status, 'MISMATCH');
   assert.equal(rows.find((row) => row.key === 'premium').status, 'MISMATCH');
   assert.equal(rows.find((row) => row.key === 'nomineeName').status, 'NOT FOUND');
   assert.equal(rows.find((row) => row.key === 'sumAssured').page, 2);
-  assert.equal(report.matchingFields.length, 3);
+  assert.equal(report.matchingFields.length, 7);
   assert.equal(report.mismatchingFields.length, 2);
   assert.equal(report.missingFields.length, 4);
   assert.equal(report.manualReviewFields.length, 0);
@@ -49,25 +63,25 @@ test('does not treat two empty values as a match', () => {
   assert.ok(rows.every((row) => row.status === 'NOT FOUND'));
 });
 
-test('normalizes ISO and day-first dates to the same calendar date', () => {
+test('normalizes ISO and day-first policy start dates to the same calendar date', () => {
   const rows = comparePolicyFields(
-    { dob: '1990-02-03' },
-    { dob: { value: '03/02/1990', page: 1 } },
+    { policyStartDate: '1990-02-03' },
+    { policyStartDate: { value: '03/02/1990', page: 1 } },
   );
-  assert.equal(rows.find((row) => row.key === 'dob').status, 'MATCH');
+  assert.equal(rows.find((row) => row.key === 'policyStartDate').status, 'MATCH');
 });
 
-test('normalizes Rs. currency formatting and month-name dates from OCR', () => {
+test('normalizes Rs. currency formatting and age values from OCR', () => {
   const extracted = extractPolicyFields([
     {
       pageNumber: 1,
-      text: 'Insured Name - Neel Sample\nDate of Birth: 03 Feb 1990\nSum Assured: Rs. 10,00,000/-\nAnnual Premium: INR 12,000.00',
+      text: 'Insured Name - Neel Sample\nAge: 36 years\nSum Assured: Rs. 10,00,000/-\nAnnual Premium: INR 12,000.00',
     },
   ]);
   const rows = comparePolicyFields(
     {
       insuredName: 'Neel Sample',
-      dob: '1990-02-03',
+      age: '36',
       sumAssured: '1000000',
       premium: '12000',
     },
@@ -75,7 +89,7 @@ test('normalizes Rs. currency formatting and month-name dates from OCR', () => {
   );
 
   assert.equal(rows.find((row) => row.key === 'insuredName').status, 'MATCH');
-  assert.equal(rows.find((row) => row.key === 'dob').status, 'MATCH');
+  assert.equal(rows.find((row) => row.key === 'age').status, 'MATCH');
   assert.equal(rows.find((row) => row.key === 'sumAssured').status, 'MATCH');
   assert.equal(rows.find((row) => row.key === 'premium').status, 'MATCH');
 });
@@ -111,17 +125,21 @@ test('marks uncertain OCR readings and low-confidence pages as NEEDS MANUAL REVI
   assert.equal(rows.find((row) => row.key === 'policyNumber').status, 'NEEDS MANUAL REVIEW');
   assert.equal(rows.find((row) => row.key === 'nomineeName').status, 'NEEDS MANUAL REVIEW');
   assert.equal(report.manualReviewFields.length, 3);
-  assert.equal(report.overallStatus, 'REVIEW_REQUIRED');
+  assert.equal(report.overallStatus, 'MISMATCHES_FOUND');
   assert.match(report.ocrWarning, /OCR scan confidence is low/i);
 });
 
 test('Case A: produces ALL_MATCHED summary with field descriptions and no-claim disclaimer', () => {
   const sampleFields = {
     insuredName: 'Aarav Sample',
-    dob: '1992-08-14',
+    age: '32',
+    gender: 'Male',
+    smokerStatus: 'Non-smoker',
     nomineeName: 'Kavya Sample',
     nomineeRelationship: 'Spouse',
     policyNumber: 'POL-SAMPLE-001',
+    policyName: 'Sample Term Plan',
+    policyTerm: '20',
     sumAssured: '10000000',
     premium: '15000',
     paymentFrequency: 'Annual',
@@ -134,10 +152,14 @@ test('Case A: produces ALL_MATCHED summary with field descriptions and no-claim 
       confidence: 100,
       text: [
         'Insured Name: Aarav Sample',
-        'Date of Birth: 14 Aug 1992',
+        'Age: 32 years',
+        'Gender: Male',
+        'Tobacco Status: Non-smoker',
         'Nominee Name: Kavya Sample',
         'Nominee Relationship: Spouse',
         'Policy Number: POL-SAMPLE-001',
+        'Policy Name: Sample Term Plan',
+        'Policy Term: 20 years',
         'Sum Assured: Rs. 1,00,00,000/-',
         'Annual Premium: INR 15,000',
         'Payment Frequency: Annual',
@@ -150,9 +172,9 @@ test('Case A: produces ALL_MATCHED summary with field descriptions and no-claim 
   const report = buildClaimsTrustReport(rows, { pages: [{ pageNumber: 1, source: 'pdf-text', text: 'all fields' }] });
 
   assert.equal(report.overallStatus, 'ALL_MATCHED');
-  assert.equal(report.summary.matchCount, 9);
+  assert.equal(report.summary.matchCount, 13);
   assert.equal(report.summary.mismatchCount, 0);
-  assert.match(report.overallTitle, /All 9 entered policy details match/i);
+  assert.match(report.overallTitle, /All details match your policy document/i);
   assert.match(report.overallExplanation, /not represent approval of an insurance claim/i);
   assert.ok(report.fields.every((row) => row.fieldDescription && row.explanation && row.status === 'MATCH'));
 });

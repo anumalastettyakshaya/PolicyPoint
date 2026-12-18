@@ -1,6 +1,6 @@
 ﻿import PlanName from "../components/PlanName";
 import React, { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { evaluateWeb } from "../engine/webAdapter";
 import {
   ArrowLeft,
@@ -26,6 +26,7 @@ const formatINR = (val) => {
 
 export default function RecommendationsPage() {
   const [mode, setMode] = useState("beginner"); // "beginner" | "experienced"
+  const navigate = useNavigate();
 
   const form = useMemo(() => {
     try {
@@ -51,19 +52,20 @@ export default function RecommendationsPage() {
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <Link
-          to="/coverage"
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
           className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Coverage Analysis
-        </Link>
+        </button>
 
         {/* Banner */}
-        <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+        <div className="rounded-3xl bg-abhaya-maroon p-5 text-white shadow-md sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <Sparkles className="h-3.5 w-3.5" /> Official Engine Recommendations
           </span>
-          <h1 className="mt-2 text-3xl font-extrabold">Suggested Plans for You</h1>
+          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Suggested Plans for You</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
             Scored deterministically out of 100 (Protection Fit + Budget Fit + Purpose Fit + Tenure Fit).
           </p>
@@ -78,7 +80,7 @@ export default function RecommendationsPage() {
                 "Missing required profile fields (like age, gender, or income) needed by the recommendation engine."}
             </p>
             <Link
-              to="/assessment"
+              to="/assess"
               className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-abhaya-maroon px-4 py-2 text-xs font-bold text-white hover:bg-abhaya-orange"
             >
               Go to Assessment <ArrowRight className="h-3.5 w-3.5" />
@@ -87,7 +89,7 @@ export default function RecommendationsPage() {
         )}
 
         {/* TRUE VERTICAL BAR GRAPH COMPARING ALL REAL ENGINE MATCHES */}
-        {engineResult?.valid && rankedPlans.length > 0 && (
+        {engineResult?.valid && rankedPlans.length > 0 && mode === "beginner" && (
           <div className="mt-8 rounded-3xl border border-abhaya-peach/60 bg-white p-6 shadow-sm sm:p-8">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -142,6 +144,7 @@ export default function RecommendationsPage() {
                       <Link
                         key={plan.productId}
                         to={`/plans/${plan.productId}`}
+                        state={{ from: "recommendations" }}
                         className="group relative z-10 flex h-full flex-1 flex-col items-center justify-end"
                         title={`$<PlanName name={plan.productName} />: ${plan.score}% Match`}
                       >
@@ -169,6 +172,7 @@ export default function RecommendationsPage() {
                       <Link
                         key={plan.productId}
                         to={`/plans/${plan.productId}`}
+                        state={{ from: "recommendations" }}
                         className="flex-1 text-center text-[11px] font-bold leading-tight text-abhaya-maroon hover:text-abhaya-orange hover:underline"
                       >
                         {plan.productName.length > 16
@@ -185,11 +189,11 @@ export default function RecommendationsPage() {
 
         {/* Mode Toggle */}
         {engineResult?.valid && rankedPlans.length > 0 && (
-          <div className="mt-8 mb-6 flex w-fit items-center gap-1 rounded-full border border-abhaya-peach bg-white p-1.5 shadow-sm">
+          <div className="mt-8 mb-6 flex w-fit max-w-full items-center gap-1 rounded-2xl border border-abhaya-peach bg-white p-1.5 shadow-sm">
             <button
               type="button"
               onClick={() => setMode("beginner")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-5 ${
                 mode === "beginner"
                   ? "bg-abhaya-maroon text-white shadow-sm"
                   : "text-abhaya-maroon hover:bg-abhaya-cream/50"
@@ -200,7 +204,7 @@ export default function RecommendationsPage() {
             <button
               type="button"
               onClick={() => setMode("experienced")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-5 ${
                 mode === "experienced"
                   ? "bg-abhaya-orange text-white shadow-sm"
                   : "text-abhaya-maroon hover:bg-abhaya-cream/50"
@@ -230,6 +234,7 @@ export default function RecommendationsPage() {
 
                   <Link
                     to={`/plans/${plan.productId}`}
+                    state={{ from: "recommendations" }}
                     className="group inline-flex items-center gap-1.5 text-lg font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                   >
                     <PlanName name={plan.productName} />
@@ -265,6 +270,7 @@ export default function RecommendationsPage() {
 
                 <Link
                   to={`/plans/${plan.productId}`}
+                  state={{ from: "recommendations" }}
                   className="abhaya-btn-primary mt-5 inline-flex w-full items-center justify-center gap-2"
                 >
                   Open Plan & Charts <ArrowRight className="h-4 w-4" />
@@ -294,6 +300,7 @@ export default function RecommendationsPage() {
                       <td className="px-4 py-3.5">
                         <Link
                           to={`/plans/${plan.productId}`}
+                          state={{ from: "recommendations" }}
                           className="font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                         >
                           <PlanName name={plan.productName} />
@@ -318,6 +325,7 @@ export default function RecommendationsPage() {
                       <td className="px-4 py-3.5 text-right">
                         <Link
                           to={`/plans/${plan.productId}`}
+                          state={{ from: "recommendations" }}
                           className="inline-flex items-center gap-1 rounded-full bg-abhaya-orange px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-abhaya-maroon"
                         >
                           Details <ArrowRight className="h-3 w-3" />

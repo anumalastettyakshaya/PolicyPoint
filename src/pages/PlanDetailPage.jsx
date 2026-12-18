@@ -1,6 +1,6 @@
 ﻿import PlanName from "../components/PlanName";
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { catalogue } from "../engine/webAdapter";
 import {
@@ -20,14 +20,23 @@ const LIFE_EVENTS = [
   { id: "parents", label: "Supporting Parents", extraCover: 2000000 },
 ];
 
+const ADVISOR_SPECIALISATION_BY_PLAN_TYPE = {
+  term: "term_protection",
+  "term life": "term_protection",
+  "whole life": "whole_life_and_legacy",
+  endowment: "endowment_and_savings",
+  ulip: "ulip_and_investments",
+  "unit linked": "ulip_and_investments",
+};
+
 const formatLakhs = (val) => {
   const num = Number(val) || 0;
-  if (num >= 10000000) return `â‚¹${(num / 10000000).toFixed(2)} Cr`;
-  return `â‚¹${Math.round(num / 100000)} L`;
+  if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)} Cr`;
+  return `₹${Math.round(num / 100000)} L`;
 };
 
 const formatINR = (val) => {
-  if (val == null || val === "") return "â€”";
+  if (val == null || val === "") return "—";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -37,6 +46,8 @@ const formatINR = (val) => {
 
 export default function PlanDetailPage() {
   const { productId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedEvents, setSelectedEvents] = useState([]);
@@ -86,8 +97,8 @@ export default function PlanDetailPage() {
             exclusions: data.key_exclusions || data.exclusions || "",
             minEntryAge: data.min_entry_age ?? data.min_age ?? 18,
             maxEntryAge: data.max_entry_age ?? data.max_age ?? 65,
-            minTenure: data.min_policy_term_years ?? data.min_tenure ?? "â€”",
-            maxTenure: data.max_policy_term_years ?? data.max_tenure ?? "â€”",
+            minTenure: data.min_policy_term_years ?? data.min_tenure ?? "—",
+            maxTenure: data.max_policy_term_years ?? data.max_tenure ?? "—",
             minSumAssured: data.min_sum_assured_inr ?? data.min_sum_assured ?? null,
             maxSumAssured: data.max_sum_assured_inr ?? data.max_sum_assured ?? null,
           });
@@ -109,7 +120,7 @@ export default function PlanDetailPage() {
     );
   };
 
-  const baseCover = 10000000; // â‚¹1 Cr baseline for visual comparison
+  const baseCover = 10000000; // ₹1 Cr baseline for visual comparison
   const adjustedCover = useMemo(() => {
     const extra = LIFE_EVENTS.filter((e) => selectedEvents.includes(e.id)).reduce(
       (sum, e) => sum + e.extraCover,
@@ -117,6 +128,11 @@ export default function PlanDetailPage() {
     );
     return baseCover + extra;
   }, [selectedEvents]);
+  const cameFromRecommendations = location.state?.from === "recommendations";
+  const planType = String(plan?.productType || "").toLowerCase();
+  const advisorSpecialisation =
+    ADVISOR_SPECIALISATION_BY_PLAN_TYPE[planType] ||
+    (planType.includes("term") ? "term_protection" : undefined);
 
   if (loading) {
     return (
@@ -130,12 +146,13 @@ export default function PlanDetailPage() {
     return (
       <div className="min-h-screen bg-[#FFF8F0] px-4 py-20 text-center">
         <p className="text-lg font-extrabold text-abhaya-maroon">Plan not found.</p>
-        <Link
-          to="/explore"
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
           className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
-        </Link>
+        </button>
       </div>
     );
   }
@@ -148,19 +165,20 @@ export default function PlanDetailPage() {
   return (
     <div className="min-h-screen bg-[#FFF8F0] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-8">
-        <Link
-          to="/explore"
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
           className="inline-flex items-center gap-1.5 text-sm font-bold text-abhaya-maroon hover:text-abhaya-orange"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Explore Plans
-        </Link>
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>
 
         {/* 1. HEADER: ONLY THE PLAN NAME */}
-        <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
+        <div className="rounded-3xl bg-abhaya-maroon p-5 text-white shadow-md sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <ShieldCheck className="h-3.5 w-3.5" /> {plan.productType || "Life Insurance"}
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold"><PlanName name={plan.productName} /></h1>
+          <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl"><PlanName name={plan.productName} /></h1>
           <p className="mt-2 max-w-2xl text-sm text-abhaya-cream/90">
             {plan.summary}
           </p>
@@ -173,7 +191,7 @@ export default function PlanDetailPage() {
               Entry Age
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {plan.minEntryAge}â€“{plan.maxEntryAge} Years
+              {plan.minEntryAge}–{plan.maxEntryAge} Years
             </p>
           </div>
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
@@ -181,7 +199,7 @@ export default function PlanDetailPage() {
               Policy Term
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {plan.minTenure ?? "â€”"}â€“{plan.maxTenure ?? "â€”"} Years
+              {plan.minTenure ?? "—"}–{plan.maxTenure ?? "—"} Years
             </p>
           </div>
           <div className="rounded-2xl border border-abhaya-peach/60 bg-white p-5 shadow-sm">
@@ -189,7 +207,7 @@ export default function PlanDetailPage() {
               Sum Assured Range
             </p>
             <p className="mt-1 text-lg font-extrabold text-abhaya-maroon">
-              {formatINR(plan.minSumAssured)} â€“ {formatINR(plan.maxSumAssured)}
+              {formatINR(plan.minSumAssured)} – {formatINR(plan.maxSumAssured)}
             </p>
           </div>
         </div>
@@ -245,18 +263,18 @@ export default function PlanDetailPage() {
             </span>
           </div>
 
-          <div className="flex items-end gap-4">
+          <div className="flex items-end gap-2 sm:gap-4">
             {/* Y-Axis */}
             <div className="flex h-56 flex-col justify-between pb-1 text-right text-[11px] font-bold text-abhaya-ink/50">
               <span>{formatLakhs(maxCover)}</span>
               <span>{formatLakhs(maxCover * 0.75)}</span>
               <span>{formatLakhs(maxCover * 0.5)}</span>
               <span>{formatLakhs(maxCover * 0.25)}</span>
-              <span>â‚¹0</span>
+              <span>₹0</span>
             </div>
 
             {/* Plot Area */}
-            <div className="relative flex h-56 flex-1 items-end justify-center gap-12 border-b-2 border-l-2 border-abhaya-maroon/30 px-6 sm:gap-24">
+            <div className="relative flex h-56 min-w-0 flex-1 items-end justify-center gap-5 border-b-2 border-l-2 border-abhaya-maroon/30 px-2 sm:gap-24 sm:px-6">
               {/* Horizontal dashed gridlines */}
               <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
                 {[1, 2, 3, 4, 5].map((i) => (
@@ -272,7 +290,7 @@ export default function PlanDetailPage() {
               </div>
 
               {/* Bar 1: Base Cover */}
-              <div className="relative z-10 flex h-full w-24 flex-col items-center justify-end sm:w-28">
+              <div className="relative z-10 flex h-full w-20 flex-col items-center justify-end sm:w-28">
                 <span className="mb-1.5 text-sm font-extrabold text-abhaya-maroon">
                   {formatLakhs(baseCover)}
                 </span>
@@ -283,7 +301,7 @@ export default function PlanDetailPage() {
               </div>
 
               {/* Bar 2: Adjusted Cover */}
-              <div className="relative z-10 flex h-full w-24 flex-col items-center justify-end sm:w-28">
+              <div className="relative z-10 flex h-full w-20 flex-col items-center justify-end sm:w-28">
                 <span className="mb-1.5 text-sm font-extrabold text-abhaya-orange">
                   {formatLakhs(adjustedCover)}
                 </span>
@@ -296,12 +314,12 @@ export default function PlanDetailPage() {
           </div>
 
           {/* X-Axis Labels */}
-          <div className="mt-3 flex justify-center gap-12 pl-12 sm:gap-24">
-            <div className="w-24 text-center text-xs font-extrabold text-abhaya-maroon sm:w-28">
+          <div className="mt-3 flex justify-center gap-5 pl-10 sm:gap-24 sm:pl-12">
+            <div className="w-20 text-center text-xs font-extrabold text-abhaya-maroon sm:w-28">
               Base Cover
               <div className="text-[10px] font-semibold text-abhaya-ink/55">(Right Now)</div>
             </div>
-            <div className="w-24 text-center text-xs font-extrabold text-abhaya-orange sm:w-28">
+            <div className="w-20 text-center text-xs font-extrabold text-abhaya-orange sm:w-28">
               Adjusted Cover
               <div className="text-[10px] font-semibold text-abhaya-ink/55">(With Life Events)</div>
             </div>
@@ -328,20 +346,33 @@ export default function PlanDetailPage() {
           </div>
         </div>
 
-        {/* 3. BOTTOM DIALOG BOX (Replaces the "Book Advisor" button) */}
+        {/* 3. BOTTOM DIALOG BOX */}
         <div className="rounded-2xl border-2 border-abhaya-peach bg-[#FFF9F2] p-6 text-abhaya-maroon shadow-sm">
           <h3 className="text-base font-extrabold">Want to take this plan or book an advisor?</h3>
           <p className="mt-1.5 text-sm leading-6 text-abhaya-ink/80">
-            To proceed with this policy or schedule a consultation with a verified advisor, please
-            enter your basic details in <strong>Get a Plan</strong> first. Once your profile is
-            completed, you can check eligibility and book an advisor tailored to your needs.
+            {cameFromRecommendations
+              ? "Book a consultation with an advisor who specializes in this plan type."
+              : "To proceed with this policy, enter your basic details in Get a Plan first."}
           </p>
-          <Link
-            to="/assessment"
-            className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
-          >
-            Go to Get a Plan <ArrowRight className="h-4 w-4" />
-          </Link>
+          {cameFromRecommendations ? (
+            <Link
+              to="/advisors"
+              state={{
+                planSpecialisation: advisorSpecialisation,
+                planName: plan.productName,
+              }}
+              className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
+            >
+              Book an advisor <ArrowRight className="h-4 w-4" />
+            </Link>
+          ) : (
+            <Link
+              to="/assess"
+              className="abhaya-btn-primary mt-4 inline-flex items-center gap-2 px-6 py-2.5 text-sm"
+            >
+              Go to Get a Plan <ArrowRight className="h-4 w-4" />
+            </Link>
+          )}
         </div>
       </div>
     </div>
