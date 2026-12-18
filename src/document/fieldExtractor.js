@@ -1,13 +1,13 @@
 const LABELS = {
-  insuredName: ['insured full name', 'insured name', 'life assured', 'name of life assured', 'policyholder name', 'name of insured'],
+  insuredName: ['insured full name', 'insured name', 'life assured', 'name of life assured', 'policyholder name', 'name of insured', 'policyholder'],
   dob: ['date of birth', 'dob', 'birth date'],
-  nomineeName: ['nominee name', 'nominee'],
+  nomineeName: ['nominee name', 'nominee full name', 'nominee'],
   nomineeRelationship: ['nominee relationship', 'relationship with nominee', 'relationship'],
   policyNumber: ['policy number', 'policy no', 'policy no.'],
   sumAssured: ['sum assured', 'sum insured', 'basic sum assured'],
-  premium: ['premium amount', 'modal premium', 'annual premium', 'premium'],
+  premium: ['premium amount', 'modal premium', 'annual premium', 'monthly premium', 'half-yearly premium', 'quarterly premium', 'premium'],
   paymentFrequency: ['payment frequency', 'premium frequency', 'premium mode', 'payment mode'],
-  policyStartDate: ['policy start date', 'commencement date', 'date of commencement', 'inception date'],
+  policyStartDate: ['policy start date', 'commencement date', 'date of commencement', 'risk commencement date', 'inception date'],
 };
 
 function normalizeLabel(label) {
@@ -68,6 +68,7 @@ export function extractPolicyFields(pages) {
       extracted[field] = {
         value,
         page: pageNumber,
+        ...(pageSource ? { source: pageSource } : {}),
         ...(typeof confidence === 'number' ? { confidence: Math.round(confidence) } : {}),
         ...(uncertain ? { uncertain: true } : {}),
       };

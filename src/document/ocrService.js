@@ -14,41 +14,93 @@ function canvasForViewport(viewport) {
   return canvas;
 }
 
+function extractTextLinesFromItems(items) {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  const rows = [];
+  let currentRow = null;
+
+  for (const item of items) {
+    const text = String(item?.str ?? '');
+    if (!text.trim()) {
+      if (item?.hasEOL && currentRow) currentRow = null;
+      continue;
+    }
+    const y = Array.isArray(item?.transform) ? item.transform[5] : null;
+    const x = Array.isArray(item?.transform) ? item.transform[4] : 0;
+    const sameLine = currentRow
+      && (y == null || currentRow.y == null || Math.abs(y - currentRow.y) <= 3);
+
+    if (!sameLine) {
+      currentRow = { y, parts: [{ x, text: text.trim() }] };
+      rows.push(currentRow);
+    } else {
+      currentRow.parts.push({ x, text: text.trim() });
+    }
+
+    if (item?.hasEOL) {
+      currentRow = null;
+    }
+  }
+
+  return rows
+    .map((row) => row.parts
+      .sort((a, b) => a.x - b.x)
+      .map((part) => part.text)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+async function cleanupPdfResources({ pdf, loadingTask }) {
+  if (pdf && typeof pdf.cleanup === 'function') {
+    await pdf.cleanup().catch(() => {});
+  }
+  if (loadingTask && typeof loadingTask.destroy === 'function') {
+    await loadingTask.destroy().catch(() => {});
+  }
+}
+
 async function getPdfPages(file) {
   const data = await file.arrayBuffer();
-  const pdf = await getDocument({
+  const loadingTask = getDocument({
     data,
     isEvalSupported: false,
     useSystemFonts: true,
-  }).promise;
-  if (pdf.numPages > MAX_PDF_PAGES) {
-    await pdf.destroy();
-    throw new Error(`The local checker supports up to ${MAX_PDF_PAGES} pages per PDF.`);
-  }
+  });
 
+  let pdf = null;
   try {
+    pdf = await loadingTask.promise;
+    if (pdf.numPages > MAX_PDF_PAGES) {
+      throw new Error(`The local checker supports up to ${MAX_PDF_PAGES} pages per PDF.`);
+    }
+
     const pages = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
-      const textContent = await page.getTextContent();
-      const embeddedText = textContent.items
-        .map((item) => item.str)
-        .filter(Boolean)
-        .join('\n')
-        .trim();
-      if (embeddedText) {
-        pages.push({ pageNumber, text: embeddedText, source: 'pdf-text', confidence: 100 });
-        continue;
-      }
+      try {
+        const textContent = await page.getTextContent();
+        const embeddedText = extractTextLinesFromItems(textContent.items);
+        if (embeddedText) {
+          pages.push({ pageNumber, text: embeddedText, source: 'pdf-text', confidence: 100 });
+          continue;
+        }
 
-      const viewport = page.getViewport({ scale: 1.5 });
-      const canvas = canvasForViewport(viewport);
-      await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
-      pages.push({ pageNumber, image: canvas });
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = canvasForViewport(viewport);
+        await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+        pages.push({ pageNumber, image: canvas });
+      } finally {
+        if (typeof page?.cleanup === 'function') {
+          page.cleanup();
+        }
+      }
     }
     return pages;
   } finally {
-    await pdf.destroy();
+    await cleanupPdfResources({ pdf, loadingTask });
   }
 }
 
@@ -86,7 +138,9 @@ export async function extractDocumentText(file, { onProgress = () => {} } = {}) 
       delete page.image;
     }
   } finally {
-    await worker.terminate();
+    if (typeof worker?.terminate === 'function') {
+      await worker.terminate().catch(() => {});
+    }
   }
   return pages;
 }

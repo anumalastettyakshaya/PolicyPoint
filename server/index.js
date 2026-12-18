@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { readFile } from 'node:fs/promises';
@@ -7,6 +7,7 @@ import profileRoutes from './routes/profileRoutes.js';
 import advisorRoutes from './routes/advisorRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 import productRoutes from './routes/productRoutes.js';
+import engineRoutes from './routes/engineRoutes.js';
 import { createPlanChatService } from '../src/ai/answerEngine.js';
 import { createAiChatHandler } from '../src/server/aiChatRoute.js';
 
@@ -40,6 +41,7 @@ app.use('/api/profiles', profileRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/engine', engineRoutes);
 
 app.get('/api/ai/status', (_req, res) => {
   res.json({

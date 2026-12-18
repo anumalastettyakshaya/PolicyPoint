@@ -8,9 +8,9 @@ export default function ClaimsTrustTestPage() {
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="rounded-3xl bg-abhaya-maroon p-8 text-white shadow-md">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
-            <ShieldCheck className="h-3.5 w-3.5" /> Claims Transparency Check
+            <ShieldCheck className="h-3.5 w-3.5" /> Local Document Check · No Claim Decision
           </span>
-          <h1 className="mt-2 text-3xl font-extrabold">Claims Trust Test</h1>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Claims Trust Test</h1>
           <p className="mt-1 text-sm text-abhaya-cream/90">
             Browser-local OCR consistency check comparing entered policy details against fictional sample policy documents.
           </p>
