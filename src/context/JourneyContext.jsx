@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { engineAdapter } from '../services/engineServiceAdapter';
+import { detectSystemDefaultLanguage, getLocalizedCopy } from '../ai/languages';
 
 const JourneyContext = createContext(null);
 
@@ -99,6 +100,31 @@ export function JourneyProvider({ children }) {
   const [evaluationMeta, setEvaluationMeta] = useState(storedEval?.meta ?? null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [chatbotOpen, setChatbotOpen] = useState(false);
+  const [chatLanguage, setChatLanguage] = useState(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('abhaya_chat_language') : null;
+      return saved || detectSystemDefaultLanguage();
+    } catch {
+      return 'en';
+    }
+  });
+  const [chatMessages, setChatMessages] = useState(() => [{
+    role: 'assistant',
+    text: getLocalizedCopy(detectSystemDefaultLanguage()).greeting,
+    citations: [],
+    mode: null,
+  }]);
+  const [autoScrollNonce, setAutoScrollNonce] = useState(0);
+
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('abhaya_chat_language', chatLanguage);
+      }
+    } catch {
+      // Ignore storage errors cleanly
+    }
+  }, [chatLanguage]);
 
   // Output strictly populated from Member A's booking API
   const [bookingConfirmation, setBookingConfirmation] = useState(null);
@@ -179,6 +205,7 @@ export function JourneyProvider({ children }) {
     setCalculationResult(enrichedCalculation);
     setRecommendations(result.recommendations ?? []);
     setEvaluationMeta(meta);
+    setAutoScrollNonce((n) => n + 1);
     try {
       sessionStorage.setItem(
         EVALUATION_STORAGE_KEY,
@@ -228,6 +255,11 @@ export function JourneyProvider({ children }) {
         setSelectedProduct,
         chatbotOpen,
         setChatbotOpen,
+        chatLanguage,
+        setChatLanguage,
+        chatMessages,
+        setChatMessages,
+        autoScrollNonce,
         bookingConfirmation,
         setBookingConfirmation,
         apiNotice,

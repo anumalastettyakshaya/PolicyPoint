@@ -1,8 +1,16 @@
+import {
+  getLocalizedCopy,
+  normalizeMultilingualInput,
+} from './languages.js';
+
 const WORD_NUMBERS = new Map([
-  ['zero', 0], ['none', 0], ['no', 0], ['nil', 0],
-  ['one', 1], ['single', 1], ['a', 1],
-  ['two', 2], ['both', 2], ['couple', 2],
-  ['three', 3], ['four', 4], ['five', 5], ['six', 6],
+  ['zero', 0], ['none', 0], ['no', 0], ['nil', 0], ['లేదు', 0], ['సున్నా', 0], ['शून्य', 0], ['नहीं', 0], ['कोई नहीं', 0],
+  ['one', 1], ['single', 1], ['a', 1], ['ఒక', 1], ['ఒకరు', 1], ['okaru', 1], ['ఒక్కరు', 1], ['एक', 1], ['ek', 1],
+  ['two', 2], ['both', 2], ['couple', 2], ['రెండు', 2], ['ఇద్దరు', 2], ['iddaru', 2], ['rendu', 2], ['दो', 2], ['do', 2],
+  ['three', 3], ['మూడు', 3], ['ముగ్గురు', 3], ['mugguru', 3], ['तीन', 3], ['teen', 3],
+  ['four', 4], ['నాలుగు', 4], ['నలుగురు', 4], ['चार', 4], ['chaar', 4],
+  ['five', 5], ['ఐదు', 5], ['ఐదుగురు', 5], ['पाँच', 5], ['पांच', 5], ['paanch', 5],
+  ['six', 6], ['आठ', 8], ['सात', 7], ['छह', 6],
   ['seven', 7], ['eight', 8], ['nine', 9], ['ten', 10],
   ['eleven', 11], ['twelve', 12], ['fifteen', 15],
   ['twenty', 20], ['twenty five', 25], ['twenty-five', 25],
@@ -39,28 +47,29 @@ export function formatInrPlain(amount) {
 
 export function parseIndianAmount(rawText) {
   if (rawText == null) return null;
-  const cleaned = String(rawText)
+  const cleaned = normalizeMultilingualInput(rawText)
     .toLowerCase()
-    .replace(/₹|rs\.?|inr/g, ' ')
+    .replace(/₹|rs\.?|inr|రూపాయలు|రూ\.|रुपये|रु\.?/gi, ' ')
     .replace(/,/g, '')
     .trim();
-  const match = cleaned.match(/(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?/i);
+  const match = cleaned.match(/(\d+(?:\.\d+)?)\s*(crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b|లక్ష(?:ల|లు)?|కోట్(?:లు|ి)|కోటి|వేలు|लाख(?:ों)?|करोड़|करोड|हज़ार|हजार|lakshalu|koti)?/i);
   if (!match) return null;
   const value = Number(match[1]);
   if (!Number.isFinite(value)) return null;
   const unit = (match[2] ?? '').toLowerCase();
-  if (unit.startsWith('cr')) return Math.round(value * 10000000);
-  if (unit.startsWith('l')) return Math.round(value * 100000);
-  if (unit === 'k' || unit.startsWith('thousand')) return Math.round(value * 1000);
+  if (/^(?:cr|కో|करो|koti)/.test(unit)) return Math.round(value * 10000000);
+  if (/^(?:l|లక్ష|लाख)/.test(unit)) return Math.round(value * 100000);
+  if (unit === 'k' || /^(?:thousand|వేలు|हज|हज़)/.test(unit)) return Math.round(value * 1000);
   return Math.round(value);
 }
 
 function parseSmallCount(rawText) {
-  const normalized = String(rawText ?? '').toLowerCase().trim();
+  const normalized = normalizeMultilingualInput(rawText).toLowerCase().trim();
   const digit = normalized.match(/\b(\d{1,2})\b/);
   if (digit) return Number(digit[1]);
   for (const [word, value] of WORD_NUMBERS.entries()) {
-    if (new RegExp(`\\b${escapeRegex(word)}\\b`, 'i').test(normalized)) {
+    const isAscii = /^[a-z0-9\s-]+$/.test(word);
+    if (isAscii ? new RegExp(`\\b${escapeRegex(word)}\\b`, 'i').test(normalized) : normalized.includes(word)) {
       return value;
     }
   }
@@ -73,19 +82,19 @@ function detectPendingAssessmentSlot(history = []) {
     if (turn?.role !== 'assistant') continue;
     if (turn.mode && turn.mode !== 'assessment-assistant') return null;
     const text = String(turn.text ?? '').toLowerCase();
-    if (/should i run the calculation|ready to calculate|ready to run your calculation|calculate your results|whenever you are ready/i.test(text)) {
+    if (/should i run the calculation|ready to calculate|ready to run your calculation|calculate your results|whenever you are ready|optional details/i.test(text)) {
       return 'confirm_calculate';
     }
-    if (/\bgender\b|\bmale or female\b/i.test(text)) return 'gender';
-    if (/\bsmok(e|er|ing)\b|\btobacco\b/i.test(text)) return 'isSmoker';
-    if (/\bhow old\b|\byour age\b/i.test(text)) return 'age';
-    if (/\bannual income\b|\byearly income\b|\bhow much do you earn\b/i.test(text)) return 'annualIncome';
-    if (/\bmonthly (?:household )?expenses\b|\bspend (?:each|per) month\b/i.test(text)) return 'monthlyExpenses';
-    if (/\bdependant|\bdependent\b|\brely on your income\b/i.test(text)) return 'dependants';
-    if (/\bexisting (?:life )?cover\b|\bcurrent insurance\b/i.test(text)) return 'existingCover';
-    if (/\boutstanding loans?\b|\bany loans?\b|\bdebt\b/i.test(text)) return 'outstandingLoans';
-    if (/\busable savings\b|\bsavings and investments\b/i.test(text)) return 'usableSavings';
-    if (/\bmonthly (?:premium )?budget\b|\bafford per month\b|\baffordable monthly premium\b/i.test(text)) return 'affordableMonthlyPremium';
+    if (/\bgender\b|\bmale or female\b|లింగం|పురుషుడు|लिंग|पुरुष/i.test(text)) return 'gender';
+    if (/\bsmok(e|er|ing)\b|\btobacco\b|ధూమపానం|పొగాకు|धूम्रपान|तंबाकू/i.test(text)) return 'isSmoker';
+    if (/\bhow old\b|\byour age\b|వయస్సు|उम्र/i.test(text)) return 'age';
+    if (/\bannual income\b|\byearly income\b|\bhow much do you earn\b|సంవత్సర ఆదాయం|सालाना आय/i.test(text)) return 'annualIncome';
+    if (/\bmonthly (?:household )?expenses\b|\bspend (?:each|per) month\b|నెలవారీ కుటుంబ ఖర్చులు|मासिक खर्च/i.test(text)) return 'monthlyExpenses';
+    if (/\bdependant|\bdependent\b|\brely on your income\b|ఆధారపడే|ఆధారపడుతున్నారు|निर्भर/i.test(text)) return 'dependants';
+    if (/\bexisting (?:life )?cover\b|\bcurrent insurance\b|ఇప్పటికే ఉన్న లైఫ్ కవర్|पहले से कोई बीमा/i.test(text)) return 'existingCover';
+    if (/\boutstanding loans?\b|\bany loans?\b|\bdebt\b|లోన్|అప్పు|कर्ज/i.test(text)) return 'outstandingLoans';
+    if (/\busable savings\b|\bsavings and investments\b|పొదుపు|बचत/i.test(text)) return 'usableSavings';
+    if (/\bmonthly (?:premium )?budget\b|\bafford per month\b|\baffordable monthly premium\b|బడ్జెట్|बजट/i.test(text)) return 'affordableMonthlyPremium';
     if (/\bpolicy term\b|\bdesired tenure\b|\bhow many years\b/i.test(text)) return 'desiredTenure';
     if (/\bfuture life goal\b|\bmajor goal\b|\btarget year\b/i.test(text)) return 'goals';
     break;
@@ -94,7 +103,7 @@ function detectPendingAssessmentSlot(history = []) {
 }
 
 export function extractAssessmentFieldsFromText(text, currentForm = {}, history = []) {
-  const input = String(text ?? '').trim();
+  const input = normalizeMultilingualInput(text).trim();
   if (!input) return { updates: {}, goalUpdates: [], fieldsMentioned: [] };
 
   const updates = {};
@@ -108,9 +117,10 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     fieldsMentioned.push({ key, value, label });
   };
 
-  // 1. Age
-  const ageMatch = input.match(/\b(?:i\s*(?:am|'m)|my\s+age\s+is|age(?:\s*(?:is|to|=|:))?)\s*(\d{2})\b/i)
-    || input.match(/\b(\d{2})\s*(?:years?|yrs?)\s*old\b/i);
+  // 1. Age (English + Telugu + Hindi + Tenglish + Hinglish)
+  const ageMatch = input.match(/\b(?:i\s*(?:am|'m)|my\s+age\s+is|age(?:\s*(?:is|to|=|:))?|umr|umar|vayasu)\s*(\d{2})\b/i)
+    || input.match(/\b(\d{2})\s*(?:years?|yrs?|years?\s*old|saal|samvatsaralu|samvatsaram|వయస్సు|సంవత్సరాలు|సాలు|साल|वर्ष)/i)
+    || input.match(/(?:వయస్సు|उम्र)\s*[:=]?\s*(\d{2})/);
   if (ageMatch) {
     const parsedAge = Number(ageMatch[1]);
     if (parsedAge >= 18 && parsedAge <= 99) {
@@ -123,33 +133,33 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     }
   }
 
-  // 2. Gender
-  if (/\b(female|woman|girl|she|her)\b/i.test(lower)) {
+  // 2. Gender (English + Telugu + Hindi)
+  if (/\b(female|woman|girl|she|her|ladki|mahila)\b|స్త్రీ|మహిళ|ఆడ|महिला|स्त्री|औरत/i.test(lower)) {
     record('gender', 'Female', 'Gender: Female');
-  } else if (/\b(male|man|boy|he|him)\b/i.test(lower)) {
+  } else if (/\b(male|man|boy|he|him|ladka|purush|purushudu)\b|పురుషుడు|మగ|पुरुष|आदमी/i.test(lower)) {
     record('gender', 'Male', 'Gender: Male');
   }
 
   // 3. Smoker / tobacco status
-  if (/\b(non[- ]?smoker|do not smoke|don't smoke|never smoked?|no smoking|not a smoker)\b/i.test(lower)) {
+  if (/\b(non[- ]?smoker|do not smoke|don't smoke|never smoked?|no smoking|not a smoker)\b|ధూమపానం చేయను|తాగను|तांबखू नहीं|धूम्रपान नहीं/i.test(lower)) {
     updates.isSmoker = false;
     updates.isSmokerConfirmed = true;
     fieldsMentioned.push({ key: 'isSmoker', value: false, label: 'Smoking status: Non-smoker' });
-  } else if (/\b(i smoke|smoker|tobacco user|yes.*smoke)\b/i.test(lower)
-    || (pendingSlot === 'isSmoker' && /^(?:yes|yeah|yep|i do|smoker)\b/i.test(lower))) {
+  } else if (/\b(i smoke|smoker|tobacco user|yes.*smoke)\b|తాగుతాను|पीता हूँ/i.test(lower)
+    || (pendingSlot === 'isSmoker' && /^(?:yes|yeah|yep|i do|smoker|avunu|haan)\b|అవును|हाँ/i.test(lower))) {
     updates.isSmoker = true;
     updates.isSmokerConfirmed = true;
     fieldsMentioned.push({ key: 'isSmoker', value: true, label: 'Smoking status: Smoker' });
-  } else if (pendingSlot === 'isSmoker' && /^(?:no|nope|nah|non[- ]?smoker|never)\b/i.test(lower)) {
+  } else if (pendingSlot === 'isSmoker' && /^(?:no|nope|nah|non[- ]?smoker|never|kadu|kaadu|ledu|nahi|nahin)\b|కాదు|లేదు|नहीं/i.test(lower)) {
     updates.isSmoker = false;
     updates.isSmokerConfirmed = true;
     fieldsMentioned.push({ key: 'isSmoker', value: false, label: 'Smoking status: Non-smoker' });
   }
 
   // 4. Payment frequency
-  if (/\bhalf[- ]?yearly\b|\bsemi[- ]?annual\b/i.test(lower)) {
+  if (/\bhalf[- ]?yearly\b|\bsemi[- ]?annual\b|అర్ధ\s*వార్షిక|अर्धवार्षिक/i.test(lower)) {
     record('paymentFrequency', 'Half-Yearly', 'Payment frequency: Half-Yearly');
-  } else if (/\bquarterly\b/i.test(lower)) {
+  } else if (/\bquarterly\b|త్రైమాసిక|तिमाही/i.test(lower)) {
     record('paymentFrequency', 'Quarterly', 'Payment frequency: Quarterly');
   } else if (/\bpay\s+monthly\b|\bmonthly\s+(?:mode|payment|frequency)\b/i.test(lower)) {
     record('paymentFrequency', 'Monthly', 'Payment frequency: Monthly');
@@ -157,10 +167,11 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     record('paymentFrequency', 'Annual', 'Payment frequency: Annual');
   }
 
-  // 5. Annual income
+  // 5. Annual income (English + Telugu + Hindi + Tenglish + Hinglish)
+  const AMT_GROUP = '((?:₹|rs\\.?|inr)?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*(?:crores?|cr\\b|lakhs?|lac\\b|l\\b|thousands?|k\\b|లక్ష(?:ల|లు)?|కోట్(?:లు|ి)|కోటి|వేలు|लाख(?:ों)?|करोड़|करोड|हज़ार|हजार|lakshalu|koti)?)';
   const incomePatterns = [
-    /(?:earn|earning|income|salary|make|package|ctc)\s*(?:is|of|around|about|approx(?:imately)?|to)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)\s*(?:per\s*(?:year|annum|month)|annually|yearly|p\.?a\.?|monthly)?/i,
-    /((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)\s*(?:annual\s*(?:income|salary)|per\s*(?:year|annum)|annually|yearly\s*income)/i,
+    new RegExp(`(?:earn|earning|income|salary|make|package|ctc|aadayam|kamai|aamdani|ఆదాయం|జీతం|సంపాదన|आय|कमाई|आमदनी|वेतन)\\s*(?:is|of|around|about|approx(?:imately)?|to|entha|hai|=|:)?\\s*${AMT_GROUP}\\s*(?:per\\s*(?:year|annum|month)|annually|yearly|p\\.?a\\.?|monthly)?`, 'i'),
+    new RegExp(`${AMT_GROUP}\\s*(?:annual\\s*(?:income|salary)|per\\s*(?:year|annum)|annually|yearly\\s*income|varshik|వార్షిక ఆదాయం|సంవత్సర ఆదాయం|सालाना आय|वार्षिक आय)`, 'i'),
   ];
   let matchedIncome = false;
   for (const pattern of incomePatterns) {
@@ -168,7 +179,7 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     if (m) {
       let amount = parseIndianAmount(m[1]);
       if (amount != null) {
-        if (/per\s*month|monthly/i.test(m[0]) && !/annual|year|annum/i.test(m[0])) {
+        if (/per\s*month|monthly|నెలకు|महीने/i.test(m[0]) && !/annual|year|annum|వార్షిక|సालाना/i.test(m[0])) {
           amount *= 12;
         }
         record('annualIncome', String(amount), `Annual income: ${formatInrPlain(amount)}`);
@@ -178,7 +189,7 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     }
   }
   if (!matchedIncome && pendingSlot === 'annualIncome') {
-    if (/\b(?:no income|zero|none|student|unemployed|0)\b/i.test(lower)) {
+    if (/\b(?:no income|zero|none|student|unemployed|0)\b|ఆదాయం లేదు|आय नहीं/i.test(lower)) {
       record('annualIncome', '0', 'Annual income: ₹0');
     } else {
       const amt = parseIndianAmount(input);
@@ -188,9 +199,9 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     }
   }
 
-  // 6. Monthly expenses
-  const expenseMatch = input.match(/(?:monthly\s+(?:household\s+)?expenses?|household\s+expenses?|expenses?|spend(?:ing)?)\s*(?:are|is|of|around|about|to|=|:)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)(?:\s*(?:per\s*month|a\s*month|monthly|every\s*month))?/i)
-    || input.match(/((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)\s*(?:monthly\s+expenses?|expenses?\s+per\s+month)/i);
+  // 6. Monthly expenses (English + Telugu + Hindi + Tenglish + Hinglish)
+  const expenseMatch = input.match(new RegExp(`(?:monthly\\s+(?:household\\s+)?expenses?|household\\s+expenses?|expenses?|spend(?:ing)?|kharchu|kharchulu|kharcha|ఖర్చు(?:లు)?|నెలవారీ ఖర్చు(?:లు)?|खर्च|मासिक खर्च|खर्चा)\\s*(?:are|is|of|around|about|to|hai|=|:)?\\s*${AMT_GROUP}(?:\\s*(?:per\\s*month|a\\s*month|monthly|every\\s*month))?`, 'i'))
+    || input.match(new RegExp(`${AMT_GROUP}\\s*(?:monthly\\s+expenses?|expenses?\\s+per\\s+month|ఖర్చు|खर्च)`, 'i'));
   if (expenseMatch) {
     const amount = parseIndianAmount(expenseMatch[1]);
     if (amount != null) {
@@ -203,10 +214,11 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     }
   }
 
-  // 7. Dependants
-  const noDependantsPattern = /\b(?:no|0|zero|don't have any|do not have any|none)\s+(?:dependants?|dependents?)\b|\bno\s+one\s+relies\b/i;
-  const depNumBefore = input.match(/\b(\d{1,2}|zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:dependants?|dependents?)\b/i);
-  const depAfterLabel = input.match(/\b(?:dependants?|dependents?)\s*(?:is|are|to|=|:)?\s*(\d{1,2}|zero|none|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+  // 7. Dependants (supports "Two people.", "ఇద్దరు", "दो लोग", etc.)
+  const noDependantsPattern = /\b(?:no|0|zero|don't have any|do not have any|none)\s+(?:dependants?|dependents?|people)\b|\bno\s+one\s+relies\b|ఆధారపడేవారు లేరు|कोई निर्भर नहीं/i;
+  const depCountWords = '(\\d{1,2}|zero|none|one|two|three|four|five|six|seven|eight|nine|ten|ఒకరు|ఇద్దరు|ముగ్గురు|నలుగురు|ఒక|రెండు|మూడు|నాలుగు|एक|दो|तीन|चार|पांच|iddaru|mugguru|ek|do|teen)';
+  const depNumBefore = input.match(new RegExp(`${depCountWords}\\s*(?:dependants?|dependents?|people|persons?|members?|family members?|ఆధారపడినవారు|మంది|సభ్యులు|लोग|आश्रित|सदस्य)`, 'i'));
+  const depAfterLabel = input.match(new RegExp(`(?:dependants?|dependents?|ఆధారపడినవారు|ఆశ్రితులు|आश्रित)\\s*(?:is|are|to|=|:)?\\s*${depCountWords}`, 'i'));
   if (noDependantsPattern.test(lower)) {
     record('dependants', '0', 'Dependants: 0');
   } else if (depNumBefore) {
@@ -216,37 +228,35 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     const count = parseSmallCount(depAfterLabel[1]);
     if (count != null) record('dependants', String(count), `Dependants: ${count}`);
   } else {
-    // Infer natural family mentions if dependants is mentioned or asked
     let familyCount = 0;
-    const hasSpouse = /\b(?:wife|husband|spouse)\b/i.test(lower);
-    const childMatch = lower.match(/\b(\d+|one|two|three|four)?\s*(?:kids?|child|children|sons?|daughters?)\b/i);
-    const hasParents = /\b(?:both\s+)?parents?\b|\bmother\s+and\s+father\b/i.test(lower);
-    const singleParent = /\b(?:mother|father|mom|dad)\b/i.test(lower) && !hasParents;
+    const hasSpouse = /\b(?:wife|husband|spouse)\b|భార్య|భర్త|पत्नी|पति/i.test(lower);
+    const childMatch = lower.match(/\b(\d+|one|two|three|four)?\s*(?:kids?|child|children|sons?|daughters?)\b|పిల్లలు|बच्चे/i);
+    const hasParents = /\b(?:both\s+)?parents?\b|\bmother\s+and\s+father\b|తల్లిదండ్రులు|माता[- ]?पिता/i.test(lower);
+    const singleParent = /\b(?:mother|father|mom|dad)\b|అమ్మ|నాన్న|माँ|पिता/i.test(lower) && !hasParents;
     if (hasSpouse) familyCount += 1;
-    if (childMatch && /\b(kids?|child|children|sons?|daughters?)\b/i.test(childMatch[0])) {
+    if (childMatch) {
       familyCount += childMatch[1] ? (parseSmallCount(childMatch[1]) ?? 1) : 1;
     }
     if (hasParents) familyCount += 2;
     else if (singleParent) familyCount += 1;
 
-    if (familyCount > 0 && (pendingSlot === 'dependants' || /\bdependant|\bdependent|\bsupport|\brely\b/i.test(lower))) {
+    if (familyCount > 0 && (pendingSlot === 'dependants' || /\bdependant|\bdependent|\bsupport|\brely\b|ఆధార|निर्भर/i.test(lower))) {
       record('dependants', String(familyCount), `Dependants: ${familyCount}`);
     } else if (pendingSlot === 'dependants') {
-      if (/^(?:no|none|zero|nobody|not really|nope)\b/i.test(lower)) {
+      if (/^(?:no|none|zero|nobody|not really|nope|ledu|kaadu|nahi)\b|లేదు|కాదు|नहीं/i.test(lower)) {
         record('dependants', '0', 'Dependants: 0');
       } else {
         const directCount = parseSmallCount(lower);
         if (directCount != null && directCount <= 12) {
           record('dependants', String(directCount), `Dependants: ${directCount}`);
-        } else if (/^(?:yes|yeah|yep)\b/i.test(lower)) {
-          // Wait for exact number rather than guessing!
+        } else if (/^(?:yes|yeah|yep|avunu|haan)\b|అవును|हाँ/i.test(lower)) {
           fieldsMentioned.push({ key: 'dependants_yes_needs_count', value: true, label: null });
         }
       }
     }
   }
 
-  const hasExplicitFinancialKeyword = /\b(?:income|salary|earn|expenses?|spend|existing|loans?|debt|savings|investments|budget|premium|tenure|term|goal)\b/i.test(lower);
+  const hasExplicitFinancialKeyword = /\b(?:income|salary|earn|expenses?|spend|existing|loans?|debt|savings|investments|budget|premium|tenure|term|goal|kharch|aadayam|kamai|karz|bachat)\b|ఆదాయం|ఖర్చు|లోన్|పొదుపు|बचत|आय|खर्च|कर्ज|बजट/i.test(lower);
 
   // 8. Existing cover
   if (/\bno\s+existing\s+(?:life\s+)?(?:cover|insurance|policy)\b|\b0\s+existing\s+cover\b/i.test(lower)) {
@@ -373,60 +383,59 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
   };
 }
 
-export function getAssessmentMissingFields(form = {}) {
+export function getAssessmentMissingFields(form = {}, language = 'en') {
+  const copy = getLocalizedCopy(language);
   const missing = [];
   const hasNum = (v) => v !== '' && v != null && Number.isFinite(Number(v));
 
   if (!hasNum(form.age) || Number(form.age) < 18 || Number(form.age) > 99) {
     missing.push({
       key: 'age',
-      prompt: 'How old are you (18–99 years)?',
+      prompt: copy.askAge,
       label: 'Age (18–99)',
     });
   }
   if (!['Male', 'Female', 'male', 'female'].includes(String(form.gender ?? '').trim())) {
     missing.push({
       key: 'gender',
-      prompt: 'What is your gender (Male or Female)? Official sample premium rates use this.',
+      prompt: copy.askGender,
       label: 'Gender (Male / Female)',
     });
   }
   if (!hasNum(form.annualIncome) || Number(form.annualIncome) < 0) {
     missing.push({
       key: 'annualIncome',
-      prompt: 'What is your approximate annual income (enter 0 if currently not earning)?',
+      prompt: copy.askAnnualIncome,
       label: 'Annual income',
     });
   }
   if (!hasNum(form.monthlyExpenses) || Number(form.monthlyExpenses) < 0) {
     missing.push({
       key: 'monthlyExpenses',
-      prompt: 'About how much are your monthly household expenses?',
+      prompt: copy.askExpenses,
       label: 'Monthly household expenses',
     });
   }
   if (!hasNum(form.dependants) || Number(form.dependants) < 0) {
     missing.push({
       key: 'dependants',
-      prompt: 'How many dependants rely on your income (for example, 0, 1, or 2)?',
+      prompt: copy.askDependantCount,
       label: 'Number of dependants',
     });
   }
   return missing;
 }
 
-export function getAssessmentNextPrompt(form = {}, extraction = null) {
+export function getAssessmentNextPrompt(form = {}, extraction = null, language = 'en') {
+  const copy = getLocalizedCopy(language);
   if (extraction?.confirmedYes) {
-    return 'How many dependants rely on your income (for example, 1 or 2)?';
+    return copy.askDependantCount;
   }
-  const missingRequired = getAssessmentMissingFields(form);
+  const missingRequired = getAssessmentMissingFields(form, language);
   if (missingRequired.length > 0) {
     return missingRequired[0].prompt;
   }
-  if (form.isSmokerConfirmed !== true && form.isSmoker === false) {
-    return 'Before we calculate: do you smoke or use tobacco (yes or no)?';
-  }
-  return 'All required details are filled on the form for your review! Tell me if you want to add existing cover, loans, savings, or correct anything — or say "yes" / "calculate" whenever you are ready to run your calculation.';
+  return copy.optionalPrompt;
 }
 
 // ---------- Conversational Question Chaining & Topic Memory ----------
@@ -501,45 +510,45 @@ function extractProfileStateFromHistory(message, history = []) {
       if (n >= 18 && n <= 99) state.age = n;
     }
 
-    // Extract goal focus (protection / savings / both)
-    if (/\bboth\b/i.test(lower) && (/protection|savings|goal/i.test(prevAssistant) || state.inDiscoveryFlow)) {
+    // Extract goal focus (protection / savings / both) across languages
+    if (/\b(both|rendu|dono|donon)\b|రెండూ|दोनों/i.test(lower) && (/protection|savings|goal|రక్షణ|పొదుపు|सुरक्षा|बचत/i.test(prevAssistant) || state.inDiscoveryFlow)) {
       state.goalFocus = 'both';
     } else if (/\b(?:protection\s+and\s+savings|savings\s+and\s+protection)\b/i.test(lower)) {
       state.goalFocus = 'both';
-    } else if (/\b(?:pure\s+protection|financial\s+protection|just\s+protection|only\s+protection|family\s+protection|term\s+cover)\b/i.test(lower)
-      || (/protection,\s*savings/i.test(prevAssistant) && /\bprotection\b/i.test(lower))) {
+    } else if (/\b(?:pure\s+protection|financial\s+protection|just\s+protection|only\s+protection|family\s+protection|term\s+cover)\b|రక్షణ|सुरक्षा/i.test(lower)
+      || (/protection,\s*savings|రక్షణ.*పొదుపు|सुरक्षा.*बचत/i.test(prevAssistant) && /\bprotection\b|రక్షణ|सुरक्षा/i.test(lower))) {
       state.goalFocus = 'protection';
-    } else if (/\b(?:wealth|savings|investment|invest|child\s+education|retirement)\b/i.test(lower)
-      && (/protection,\s*savings/i.test(prevAssistant) || state.inDiscoveryFlow)) {
+    } else if (/\b(?:wealth|savings|investment|invest|child\s+education|retirement)\b|పొదుపు|बचत/i.test(lower)
+      && (/protection,\s*savings|రక్షణ.*పొదుపు|सुरक्षा.*बचत/i.test(prevAssistant) || state.inDiscoveryFlow)) {
       state.goalFocus = 'savings';
     }
 
-    // Extract dependants
-    if (/\b(?:no\s+dependants?|no\s+one|nobody|none)\b/i.test(lower)
-      || (/dependants?/i.test(prevAssistant) && /^(?:no|nope|none|0|not yet)\b/i.test(lower))) {
+    // Extract dependants across languages
+    if (/\b(?:no\s+dependants?|no\s+one|nobody|none)\b|ఆధారపడేవారు లేరు|कोई निर्भर नहीं/i.test(lower)
+      || (/dependants?|ఆధారపడే|निर्भर/i.test(prevAssistant) && /^(?:no|nope|none|0|not yet|ledu|kaadu|nahi)\b|లేదు|కాదు|नहीं/i.test(lower))) {
       state.hasDependants = false;
       state.dependantCount = 0;
-    } else if (/dependants?|rely on your income/i.test(prevAssistant) || /\bdependants?\b|\bparents?\b|\bspouse\b|\bwife\b|\bhusband\b|\bchild|\bkids?\b/i.test(lower)) {
+    } else if (/dependants?|rely on your income|ఆధారపడే|निर्भर/i.test(prevAssistant) || /\bdependants?\b|\bparents?\b|\bspouse\b|\bwife\b|\bhusband\b|\bchild|\bkids?\b|తల్లిదండ్రులు|మాతాపితా|माता|बच्चे/i.test(lower)) {
       const who = [];
-      if (/\bparents?\b|\bmother\b|\bfather\b/i.test(lower)) who.push('parents');
-      if (/\bwife\b|\bhusband\b|\bspouse\b/i.test(lower)) who.push('spouse');
-      if (/\bkids?\b|\bchild(?:ren)?\b/i.test(lower)) who.push('children');
+      if (/\bparents?\b|\bmother\b|\bfather\b|తల్లిదండ్రులు|माता/i.test(lower)) who.push('parents');
+      if (/\bwife\b|\bhusband\b|\bspouse\b|భార్య|భర్త|पत्नी|पति/i.test(lower)) who.push('spouse');
+      if (/\bkids?\b|\bchild(?:ren)?\b|పిల్లలు|बच्चे/i.test(lower)) who.push('children');
       const countMatch = parseSmallCount(lower);
-      if (/^(?:yes|yeah|yep)\b/i.test(lower) || who.length > 0 || (countMatch != null && countMatch > 0)) {
+      if (/^(?:yes|yeah|yep|avunu|haan)\b|అవును|हाँ/i.test(lower) || who.length > 0 || (countMatch != null && countMatch > 0)) {
         state.hasDependants = true;
         if (who.length > 0) state.dependantWho = who.join(' & ');
         if (countMatch != null && countMatch > 0) state.dependantCount = countMatch;
-        else if (/\bparents\b/i.test(lower)) state.dependantCount = 2;
+        else if (/\bparents\b|తల్లిదండ్రులు|माता/i.test(lower)) state.dependantCount = 2;
       }
     }
 
-    // Extract income
-    const incMatch = txt.match(/(?:earn|income|salary|make|package|around|about)\s*(?:is|of)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)/i);
+    // Extract income across languages
+    const incMatch = txt.match(/(?:earn|income|salary|make|package|around|about|aadayam|kamai|ఆదాయం|आय|कमाई)\s*(?:is|of)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b|లక్ష(?:ల|లు)?|కోట్(?:లు|ి)|కోటి|వేలు|लाख(?:ों)?|करोड़|करोड|हज़ार|हजार|lakshalu|koti)?)/i);
     if (incMatch) {
       const amt = parseIndianAmount(incMatch[1]);
       if (amt != null) state.annualIncome = amt;
-    } else if (/annual income/i.test(prevAssistant)) {
-      if (/\b(?:no income|student|0|zero|none|nil|not earning)\b/i.test(lower)) {
+    } else if (/annual income|సంవత్సర ఆదాయం|सालाना आय/i.test(prevAssistant)) {
+      if (/\b(?:no income|student|0|zero|none|nil|not earning)\b|ఆదాయం లేదు|आय नहीं/i.test(lower)) {
         state.annualIncome = 0;
       } else {
         const amt = parseIndianAmount(txt);
@@ -628,7 +637,14 @@ function buildGroundedRecommendationReply(state, products = []) {
   };
 }
 
-export function resolveConversationContext({ message, selectedProductId, history = [], knowledgeBase }) {
+export function resolveConversationContext({
+  message,
+  selectedProductId,
+  history = [],
+  knowledgeBase,
+  language = 'en',
+}) {
+  const copy = getLocalizedCopy(language);
   const safeHistory = Array.isArray(history) ? history.slice(-12) : [];
   const state = extractProfileStateFromHistory(message, safeHistory);
   const trimmed = String(message ?? '').trim();
@@ -646,21 +662,21 @@ export function resolveConversationContext({ message, selectedProductId, history
       if (!state.goalFocus) {
         return {
           handled: true,
-          answer: `${state.age ? `At age ${state.age}, I can help narrow down the sample plans. ` : 'Certainly! '}Are you mainly looking for financial protection (supporting family if something happens), long-term savings, or both?`,
+          answer: copy.askProtectionVsSavings(state.age),
           citations: [],
         };
       }
       if (state.hasDependants == null) {
         return {
           handled: true,
-          answer: 'Understood! Do you have any dependants who rely on your income (for example, parents, spouse, or children)?',
+          answer: copy.askDependants,
           citations: [],
         };
       }
       if (state.annualIncome == null) {
         return {
           handled: true,
-          answer: 'Thanks! What is your approximate annual income?',
+          answer: copy.askIncome,
           citations: [],
         };
       }

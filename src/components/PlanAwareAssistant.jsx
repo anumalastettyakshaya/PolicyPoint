@@ -7,6 +7,11 @@ import {
   getAssessmentMissingFields,
   getAssessmentNextPrompt,
 } from '../ai/conversationAgent.js';
+import {
+  SUPPORTED_LANGUAGES,
+  detectLanguageFromText,
+  getLocalizedCopy,
+} from '../ai/languages.js';
 import VoiceAssistantControls, { VoiceReplyControls } from './VoiceAssistantControls.jsx';
 import '../styles/aiTrustTools.css';
 
@@ -122,6 +127,7 @@ function formatCitation(citation) {
 
 export default function PlanAwareAssistant({
   isOpen = true,
+  onMinimize,
   onClose,
   selectedProductId = null,
   selectedProductName = null,
@@ -131,12 +137,18 @@ export default function PlanAwareAssistant({
 }) {
   const journey = useJourney?.() ?? null;
   const effectiveCalculationContext = calculationContext ?? journey?.calculationResult ?? null;
-  const [messages, setMessages] = useState([{
+  const [localMessages, setLocalMessages] = useState([{
     role: 'assistant',
-    text: 'Hi! I am Ask Bimu. You can ask me about sample plans, insurance terms, ULIP funds, advisors, or simply tell me your age, income, dependants, and expenses to fill your coverage assessment automatically.',
+    text: getLocalizedCopy('en').greeting,
     citations: [],
     mode: null,
   }]);
+  const [localLanguage, setLocalLanguage] = useState('en');
+  const messages = journey?.chatMessages ?? localMessages;
+  const setMessages = journey?.setChatMessages ?? setLocalMessages;
+  const activeLanguage = journey?.chatLanguage ?? localLanguage;
+  const setActiveLanguage = journey?.setChatLanguage ?? setLocalLanguage;
+
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [spokenResponse, setSpokenResponse] = useState('');
@@ -149,16 +161,15 @@ export default function PlanAwareAssistant({
 
   if (!isOpen) return null;
 
-  async function runLiveCalculationFromChat(formSnapshot) {
+  async function runLiveCalculationFromChat(formSnapshot, updatedItems = [], langCode = activeLanguage) {
     if (!journey?.evaluateAssessmentForm) return null;
-    const missing = getAssessmentMissingFields(formSnapshot);
+    const copy = getLocalizedCopy(langCode);
+    const missing = getAssessmentMissingFields(formSnapshot, langCode);
     if (missing.length > 0) {
       return {
         role: 'assistant',
         text: [
-          'I need a couple more required details before I can run your official coverage calculation:',
-          ...missing.map((m) => `• ${m.label}`),
-          '',
+          copy.stillRequired(missing.map((m) => m.label)),
           missing[0].prompt,
         ].join('\n'),
         citations: [],
@@ -182,10 +193,12 @@ export default function PlanAwareAssistant({
 
     const calc = result.calculation;
     const topRec = result.recommendations?.[0];
+    const updatedBullets = updatedItems.map((item) => `• ${item.label}`);
     return {
       role: 'assistant',
       text: [
-        'Your coverage calculation is complete and displayed on the Assessment page:',
+        ...(updatedBullets.length > 0 ? [copy.updatedHeading, ...updatedBullets, ''] : []),
+        copy.calcCompleteHeading,
         `• Human Life Value (HLV): ${formatInrPlain(calc.hlvCover)}`,
         `• Needs Approach: ${formatInrPlain(calc.needsCover)}`,
         `• Required Life Cover: ${formatInrPlain(calc.recommendedRequiredCover)}`,
@@ -195,8 +208,8 @@ export default function PlanAwareAssistant({
           ? `• Top matched sample plan: ${topRec.productName} (${topRec.productCategory || topRec.productType}, suggested cover ${formatInrPlain(topRec.recommendedSumAssured)})`
           : null,
         '',
-        'You can ask me "Explain my HLV and protection gap" or update any detail anytime.',
-      ].filter(Boolean).join('\n'),
+        copy.optionalPrompt,
+      ].filter((line) => line !== null).join('\n'),
       citations: ['Live assessment engine'],
       mode: 'assessment-assistant',
     };
@@ -206,6 +219,12 @@ export default function PlanAwareAssistant({
     const message = value.trim();
     if (!message || sending) return;
     setError('');
+    const detected = detectLanguageFromText(message, activeLanguage);
+    const turnLang = detected.code;
+    if (detected.switched) {
+      setActiveLanguage(turnLang);
+    }
+    const copy = getLocalizedCopy(turnLang);
     const nextHistory = [...messages, { role: 'user', text: message }].slice(-12);
     setMessages((current) => [...current, { role: 'user', text: message }]);
     setInput('');
@@ -233,10 +252,11 @@ export default function PlanAwareAssistant({
           journey.updateAssessmentFields(extraction.updates, extraction.goalUpdates);
         }
         const nextForm = extraction.mergedForm;
-        const missing = getAssessmentMissingFields(nextForm);
+        const missing = getAssessmentMissingFields(nextForm, turnLang);
 
-        if (extraction.wantsCalculation) {
-          const calcReply = await runLiveCalculationFromChat(nextForm);
+        // Automatically run official calculation as soon as all required fields are complete & valid
+        if (missing.length === 0 || extraction.wantsCalculation) {
+          const calcReply = await runLiveCalculationFromChat(nextForm, extraction.fieldsMentioned, turnLang);
           if (calcReply) {
             setMessages((current) => [...current, calcReply]);
             setSpokenResponse(calcReply.text);
@@ -245,16 +265,15 @@ export default function PlanAwareAssistant({
         }
 
         const updatedBullets = extraction.fieldsMentioned.map((item) => `• ${item.label}`);
-        const nextPrompt = getAssessmentNextPrompt(nextForm, extraction);
-        const readyToCalculate = missing.length === 0;
+        const nextPrompt = getAssessmentNextPrompt(nextForm, extraction, turnLang);
         const lines = [];
         if (updatedBullets.length > 0) {
-          lines.push('I updated your "Tell Us About Your Family & Goals" form with these details for you to review:');
+          lines.push(copy.updatedHeading);
           lines.push(...updatedBullets);
           lines.push('');
         }
         if (missing.length > 0) {
-          lines.push(`Still required before calculating (${missing.map((m) => m.label).join(', ')}):`);
+          lines.push(copy.stillRequired(missing.map((m) => m.label)));
         }
         lines.push(nextPrompt);
 
@@ -264,7 +283,6 @@ export default function PlanAwareAssistant({
           text: assistantText,
           citations: [],
           mode: 'assessment-assistant',
-          readyToCalculate,
         }]);
         setSpokenResponse(assistantText);
         return;
@@ -275,6 +293,7 @@ export default function PlanAwareAssistant({
         selectedProductId,
         calculationContext: effectiveCalculationContext,
         explanationMode,
+        language: turnLang,
         history: nextHistory.slice(0, -1).map((m) => ({ role: m.role, text: m.text })),
         assessmentSummary: journey?.assessmentForm
           ? {
@@ -285,6 +304,9 @@ export default function PlanAwareAssistant({
           }
           : null,
       });
+      if (response.language && response.language !== activeLanguage) {
+        setActiveLanguage(response.language);
+      }
       setMessages((current) => [...current, {
         role: 'assistant',
         text: response.answer,
@@ -316,7 +338,43 @@ export default function PlanAwareAssistant({
           </div>
         </div>
         <div className="pp-assistant-actions">
-          <VoiceReplyControls speechText={spokenResponse} />
+          <select
+            aria-label="Conversation language"
+            className="pp-lang-select"
+            value={activeLanguage}
+            onChange={(e) => {
+              const nextLang = e.target.value;
+              setActiveLanguage(nextLang);
+              if (messages.length > 1) {
+                const notice = getLocalizedCopy(nextLang).switchNotice;
+                setMessages((current) => [...current, {
+                  role: 'assistant',
+                  text: notice,
+                  citations: [],
+                  mode: null,
+                }]);
+                setSpokenResponse(notice);
+              }
+            }}
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.nativeLabel}
+              </option>
+            ))}
+          </select>
+          <VoiceReplyControls speechText={spokenResponse} language={activeLanguage} />
+          {onMinimize && (
+            <button
+              type="button"
+              className="pp-icon-button"
+              onClick={onMinimize}
+              aria-label="Minimize assistant"
+              title="Minimize to launcher"
+            >
+              ▾
+            </button>
+          )}
           {onClose && <button type="button" className="pp-icon-button" onClick={onClose} aria-label="Close assistant">×</button>}
         </div>
       </header>
@@ -327,29 +385,6 @@ export default function PlanAwareAssistant({
             {message.role === 'assistant'
               ? <StructuredMessageBody text={message.text} />
               : <p>{message.text}</p>}
-            {message.readyToCalculate && journey?.evaluateAssessmentForm && (
-              <div className="pp-inline-actions">
-                <button
-                  type="button"
-                  className="pp-primary-btn"
-                  disabled={sending}
-                  onClick={async () => {
-                    setSending(true);
-                    try {
-                      const reply = await runLiveCalculationFromChat(journey.assessmentForm);
-                      if (reply) {
-                        setMessages((current) => [...current, reply]);
-                        setSpokenResponse(reply.text);
-                      }
-                    } finally {
-                      setSending(false);
-                    }
-                  }}
-                >
-                  Confirm &amp; Calculate Coverage
-                </button>
-              </div>
-            )}
             {Array.isArray(message.citations) && message.citations.length > 0 && (
               <p className="pp-citations">Based on: {[...new Set(message.citations.map(formatCitation))].join(' · ')}</p>
             )}
@@ -382,9 +417,9 @@ export default function PlanAwareAssistant({
             maxLength={1000}
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Ask a question or share your age, income, expenses..."
+            placeholder="Ask in any supported language or share age, income, dependants..."
           />
-          <VoiceAssistantControls onTranscript={setInput} />
+          <VoiceAssistantControls onTranscript={setInput} language={activeLanguage} />
           <button type="submit" disabled={sending || !input.trim()}>Send</button>
         </form>
       </div>
