@@ -1,0 +1,37 @@
+﻿{
+  "appTitle": "PolicyPoint",
+  "language": "Language",
+  "nav": {
+    "tagline": "Life Insurance Clarity",
+    "howItWorks": "How it works",
+    "features": "Features",
+    "whyUs": "Why AbhayaBhima",
+    "plans": "Plans",
+    "getPlan": "Get a Plan",
+    "advisorBooking": "Advisor Booking",
+    "claimStressTest": "Claim Stress Test",
+    "logout": "Logout",
+    "login": "Login",
+    "signup": "Sign Up"
+  },
+  "claimStressTest": {
+    "title": "Claim Stress Test",
+    "uploadPrompt": "Upload your policy PDF or image",
+    "runCheck": "Verify Claim Details",
+    "allMatch": "All details match your policy document!",
+    "noneMatch": "None of the entered details match the uploaded document.",
+    "partialMismatch": "Some details do not match: {{fields}}.",
+    "manualReview": "Manual document review needed for unverified fields."
+  },
+  "profile": {
+    "title": "Protection Passport",
+    "save": "Save Details",
+    "fullName": "Full Name",
+    "email": "Email",
+    "dob": "Date of Birth",
+    "gender": "Gender",
+    "phone": "Phone",
+    "cityCountry": "City / Country",
+    "residency": "Residency"
+  }
+}

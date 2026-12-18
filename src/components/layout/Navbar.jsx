@@ -1,17 +1,20 @@
-import React from "react";
+﻿import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, UserCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import LanguageSwitcher from "../LanguageSwitcher";
 
 const NAV_TABS = [
-  { label: "Plans", to: "/explore" },
-  { label: "Get a Plan", to: "/assess" },
-  { label: "Advisor Booking", to: "/advisors" },
-  { label: "Claim Stress Test", to: "/claims-check" },
+  { key: "plans", label: "Plans", to: "/explore" },
+  { key: "getPlan", label: "Get a Plan", to: "/assess" },
+  { key: "advisorBooking", label: "Advisor Booking", to: "/advisors" },
+  { key: "claimStressTest", label: "Claim Stress Test", to: "/claims-check" },
 ];
 
 export default function Navbar({ passportName, onOpenPassport }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const storedUser = (() => {
     try {
@@ -46,7 +49,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
               Abhaya<span className="text-abhaya-orange">Bhima</span>
             </span>
             <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-abhaya-ink/55">
-              Life Insurance Clarity
+              {t("nav.tagline", "Life Insurance Clarity")}
             </p>
           </div>
         </Link>
@@ -55,13 +58,13 @@ export default function Navbar({ passportName, onOpenPassport }) {
         {isLanding && !isLoggedIn && (
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#how-it-works" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              How it works
+              {t("nav.howItWorks", "How it works")}
             </a>
             <a href="#features" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              Features
+              {t("nav.features", "Features")}
             </a>
             <a href="#why-us" className="text-sm font-bold text-abhaya-ink/75 hover:text-abhaya-maroon">
-              Why AbhayaBhima
+              {t("nav.whyUs", "Why AbhayaBhima")}
             </a>
           </nav>
         )}
@@ -86,7 +89,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
                       : "text-abhaya-ink/80 hover:bg-abhaya-cream hover:text-abhaya-maroon"
                   }`}
                 >
-                  {tab.label}
+                  {t(`nav.${tab.key}`, tab.label)}
                 </Link>
               );
             })}
@@ -96,6 +99,7 @@ export default function Navbar({ passportName, onOpenPassport }) {
         {/* Right Actions */}
         {isLoggedIn ? (
           <div className="flex items-center gap-3">
+            <LanguageSwitcher />
             <button
               type="button"
               onClick={onOpenPassport}
@@ -109,22 +113,23 @@ export default function Navbar({ passportName, onOpenPassport }) {
               onClick={handleLogout}
               className="inline-flex items-center gap-1.5 rounded-full border border-abhaya-maroon px-4 py-1.5 text-xs font-bold text-abhaya-maroon transition hover:bg-abhaya-maroon hover:text-white"
             >
-              <LogOut className="h-3.5 w-3.5" /> Logout
+              <LogOut className="h-3.5 w-3.5" /> {t("nav.logout", "Logout")}
             </button>
           </div>
         ) : (
           <div className="flex items-center gap-2.5">
+            <LanguageSwitcher />
             <Link
               to="/auth?mode=login"
               className="rounded-full border border-abhaya-maroon px-5 py-1.5 text-sm font-bold text-abhaya-maroon transition hover:bg-abhaya-cream/60"
             >
-              Login
+              {t("nav.login", "Login")}
             </Link>
             <Link
               to="/auth?mode=signup"
               className="rounded-full bg-abhaya-maroon px-5 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-abhaya-orange"
             >
-              Sign Up
+              {t("nav.signup", "Sign Up")}
             </Link>
           </div>
         )}
