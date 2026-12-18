@@ -1,4 +1,5 @@
-﻿import React, { useState, useMemo } from "react";
+﻿import PlanName from "../components/PlanName";
+import React, { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { evaluateWeb } from "../engine/webAdapter";
 import {
@@ -142,7 +143,7 @@ export default function RecommendationsPage() {
                         key={plan.productId}
                         to={`/plans/${plan.productId}`}
                         className="group relative z-10 flex h-full flex-1 flex-col items-center justify-end"
-                        title={`$<span translate="no" className="notranslate">{plan.productName}</span>: ${plan.score}% Match`}
+                        title={`$<PlanName name={plan.productName} />: ${plan.score}% Match`}
                       >
                         <span className="mb-1.5 text-xs font-extrabold text-abhaya-maroon transition group-hover:scale-110">
                           {plan.score}%
@@ -231,7 +232,7 @@ export default function RecommendationsPage() {
                     to={`/plans/${plan.productId}`}
                     className="group inline-flex items-center gap-1.5 text-lg font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                   >
-                    <span translate="no" className="notranslate">{plan.productName}</span>
+                    <PlanName name={plan.productName} />
                     <ExternalLink className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
                   </Link>
 
@@ -295,7 +296,7 @@ export default function RecommendationsPage() {
                           to={`/plans/${plan.productId}`}
                           className="font-extrabold text-abhaya-maroon underline-offset-4 hover:text-abhaya-orange hover:underline"
                         >
-                          <span translate="no" className="notranslate">{plan.productName}</span>
+                          <PlanName name={plan.productName} />
                         </Link>
                       </td>
                       <td className="px-4 py-3.5 text-xs font-semibold">{plan.productType}</td>
@@ -353,3 +354,4 @@ export default function RecommendationsPage() {
     </div>
   );
 }
+

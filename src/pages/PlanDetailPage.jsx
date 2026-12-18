@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect, useMemo } from "react";
+﻿import PlanName from "../components/PlanName";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { catalogue } from "../engine/webAdapter";
@@ -159,7 +160,7 @@ export default function PlanDetailPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-abhaya-peach">
             <ShieldCheck className="h-3.5 w-3.5" /> {plan.productType || "Life Insurance"}
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold"><span translate="no" className="notranslate">{plan.productName}</span></h1>
+          <h1 className="mt-3 text-3xl font-extrabold"><PlanName name={plan.productName} /></h1>
           <p className="mt-2 max-w-2xl text-sm text-abhaya-cream/90">
             {plan.summary}
           </p>
@@ -346,3 +347,4 @@ export default function PlanDetailPage() {
     </div>
   );
 }
+
