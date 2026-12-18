@@ -1,10 +1,21 @@
-﻿import PlanName from "../components/PlanName";
+import PlanName from "../components/PlanName";
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { Search, ShieldCheck, ArrowRight, Sparkles, Info, Calendar, IndianRupee, Users } from "lucide-react";
 
 const CATEGORIES = ["All", "Term", "Whole Life", "Endowment", "ULIP"];
+
+const CAT_LABELS = {
+  en: { All: "All", Term: "Term", "Whole Life": "Whole Life", Endowment: "Endowment", ULIP: "ULIP" },
+  hi: { All: "सभी", Term: "टर्म", "Whole Life": "होल लाइफ", Endowment: "एंडोमेंट", ULIP: "यूलिप" },
+  te: { All: "అన్నీ", Term: "టర్మ్", "Whole Life": "హోల్ లైఫ్", Endowment: "ఎండోమెంట్", ULIP: "యులిప్" },
+};
+function getCatLabel(cat) {
+  const match = document.cookie.match(/googtrans=\/en\/(hi|te)/);
+  const lang = match ? match[1] : "en";
+  return (CAT_LABELS[lang] && CAT_LABELS[lang][cat]) || cat;
+}
 
 const formatINR = (val) => {
   if (!val && val !== 0) return "Check plan details";
@@ -84,7 +95,7 @@ export default function ExploreCataloguePage() {
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((cat) => (
               <button
-                key={cat}
+                key=<span translate="no" className="notranslate">{getCatLabel(cat)}</span>
                 onClick={() => setCategory(cat)}
                 className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   category === cat
@@ -92,7 +103,7 @@ export default function ExploreCataloguePage() {
                     : "border border-abhaya-peach bg-white text-abhaya-maroon hover:bg-abhaya-cream/60"
                 }`}
               >
-                {cat}
+                <span translate="no" className="notranslate">{getCatLabel(cat)}</span>
               </button>
             ))}
           </div>
