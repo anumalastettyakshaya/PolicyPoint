@@ -164,11 +164,27 @@ export default function PlanAwareAssistant({
   const [spokenResponse, setSpokenResponse] = useState('');
   const [suggestionsExpanded, setSuggestionsExpanded] = useState(true);
   const [error, setError] = useState('');
+  const [assistantStatus, setAssistantStatus] = useState(null);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
   }, [messages, sending]);
+
+  useEffect(() => {
+    if (typeof service.getPlanChatbotStatus !== 'function') return undefined;
+    let active = true;
+    service.getPlanChatbotStatus()
+      .then((status) => {
+        if (active) setAssistantStatus(status);
+      })
+      .catch((statusError) => {
+        if (active) setAssistantStatus({ error: statusError.message });
+      });
+    return () => {
+      active = false;
+    };
+  }, [service]);
 
   if (!isOpen) return null;
 
@@ -498,6 +514,9 @@ export default function PlanAwareAssistant({
       </header>
 
       <div className="pp-messages notranslate" aria-live="polite">
+        {assistantStatus?.error && (
+          <p className="pp-notice" role="status">{assistantStatus.error}</p>
+        )}
         {messages.map((message, index) => (
           <article className={`pp-message pp-message-${message.role}`} key={`${message.role}-${index}`}>
             {message.role === 'assistant'

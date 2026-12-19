@@ -238,11 +238,13 @@ cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_API_BASE_URL` | Express API address, usually `http://localhost:5000/api` |
+| `VITE_API_BASE_URL` | Express API address for non-chat backend requests; usually `http://localhost:5000/api` |
 | `VITE_SUPABASE_URL` | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Public (anon) Supabase key used by the frontend |
 | `GEMINI_API_KEY` | Optional. **Server-side only**, never prefix with `VITE_` |
 | `GEMINI_MODEL` | Optional. Defaults to `gemini-3.1-flash-lite` |
+
+In production on Vercel, the chatbot calls the same-origin `GET /api/ai/status` and `POST /api/ai/chat` serverless functions. Configure `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`) in the Vercel project environment settings; never expose the key through a `VITE_*` variable. The chatbot does not use `VITE_API_BASE_URL` in production.
 
 Database setup: apply the migrations and seed data as described in [`docs/database-setup.md`](docs/database-setup.md). Never expose the Supabase service-role key to the browser.
 

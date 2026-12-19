@@ -212,8 +212,9 @@ export function answerFromEvidence({
     };
   }
 
-  const detected = detectLanguageFromText(rawQuestion, language);
-  const activeLang = detected.code;
+  const activeLang = isPureLanguageSwitchRequest(rawQuestion)
+    ? detectLanguageFromText(rawQuestion, language).code
+    : getLanguageMeta(language).code;
   const copy = getLocalizedCopy(activeLang);
 
   if (isPureLanguageSwitchRequest(rawQuestion)) {
@@ -712,7 +713,6 @@ export function createPlanChatService({
       }
 
       if (!apiKey || typeof fetchImpl !== 'function') {
-        const notice = copy.assistantApiUnconfigured ?? getLocalizedCopy('en').assistantApiUnconfigured;
         if (intentResult.intent === 'casual') {
           return {
             answer: copy.greeting,
@@ -720,12 +720,12 @@ export function createPlanChatService({
             mode: 'local-conversation',
             intent: 'casual',
             language: activeLang,
-            notice,
           };
         }
         if (fallback.citations.length > 0) {
-          return fallbackResponse(notice);
+          return fallbackResponse();
         }
+        const notice = copy.providerUnavailable ?? getLocalizedCopy('en').providerUnavailable;
         return unavailableResponse(notice);
       }
 
