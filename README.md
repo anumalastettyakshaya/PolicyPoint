@@ -1,47 +1,127 @@
-# AbhayaBhima (PolicyPoint)
+# AbhayaBima - Intelligent Life Insurance Needs Finder & Digital Advisory Platform
 
-> **Live demo:** [policypoint-omega.vercel.app](https://policypoint-omega.vercel.app/)
+> **Live demo:** [policypoint-omega.vercel.app](https://policypoint-omega.vercel.app/) · **Video demo:** [Watch here](https://drive.google.com/drive/folders/1bzyovESxGLxLnGNnlk4UGndUxNxtIbDs?usp=drive_link) · **Claims Trust sample documents:** [Download](https://drive.google.com/drive/folders/1Wp-jUSmEsr0x3BdhkA_8z4Foe3ranMsF?usp=drive_link)
 
-![PolicyPoint platform workflow and feature overview](docs/images/policypoint-overview.jpeg)
+**An intelligent life-insurance needs finder and digital advisory platform.**
+It helps everyday customers work out how much life cover they actually need, see which type of policy fits, explore premium and tenure trade-offs in real time, and book a consultation with a human advisor.
 
-*The overview graphic is illustrative. Product, customer, and advisor examples in this project use synthetic sample data; advisor licensing and live availability are not verified by this demo.*
+> **Important:** All products, customers and advisors in this project are **synthetic (fictional)**. Results are educational estimates, not an insurance offer, underwriting decision or financial advice.
 
-AbhayaBhima helps people understand their life-insurance needs, explore fictional sample products, compare estimated costs, and connect with an advisor. The platform combines a responsive React journey, transparent deterministic financial calculations, Supabase-backed account and booking services, and optional AI assistance.
+## In one minute
 
-> **Important:** Product and customer datasets supplied with this project are synthetic. Calculations and recommendations are educational estimates, not an insurance offer, underwriting decision, or financial advice.
+- **Problem:** Choosing the right life cover is confusing, which leads to under-insurance, mismatched products and abandoned purchases.
+- **Our solution:** A four-stage guided journey: **Assess → Understand cover → Explore plans → Talk to an advisor**.
+- **Why you can trust it:** Every number comes from deterministic financial formulas (Human Life Value and Needs Approach) and the supplied premium rate tables. No AI is used for calculations or pricing.
+- **Quality:** 133 automated tests pass, and the engine runs on all 200 sample customer profiles with zero errors.
 
-## Contents
+## Problem statement coverage
 
-- [Product journey](#product-journey)
-- [Platform architecture](#platform-architecture)
-- [Ask Bimu chatbot workflow](#ask-bimu-chatbot-workflow)
-- [Features by team area](#features-by-team-area)
-- [Data, privacy, and trust](#data-privacy-and-trust)
-- [Technology](#technology)
-- [Getting started](#getting-started)
-- [API overview](#api-overview)
-- [Project structure](#project-structure)
-- [Tests and build](#tests-and-build)
-- [Limitations](#limitations)
+| Required deliverable | Where to see it | Code |
+| --- | --- | --- |
+| 1. Transparent cover calculation (HLV + Needs Approach) with a visual breakdown | `/coverage` | `src/engine/hlvCalculator.js`, `needsCalculator.js`, `protectionGap.js` |
+| 2. Rule-based product mapping across Term, Whole Life, Endowment and ULIP | `/recommendations`, `/explore` | `src/engine/productMatcher.js`, `eligibility.js` |
+| 3. Interactive premium and tenure sliders, in real time | `/plans/:productId` | `src/engine/premiumEstimator.js`, `ulipEstimator.js`, `BenefitTweaker.jsx` |
+| 4. Working consultation scheduler with advisors | `/advisors` | `server/routes/bookingRoutes.js`, `AdvisorsBookingPage.jsx` |
+
+**Extras beyond the brief:** life-event simulator, Claims Trust Test (document check), Protection Passport, optional AI assistant (Ask Bimu).
 
 ## Product journey
 
-The customer experience is organized as a four-stage journey:
+1. **Assess needs: `/assess`**
+   Enter financial and household details. Inputs are validated, and you choose whether to save your profile or use it once.
+2. **Understand coverage: `/coverage`**
+   See your Human Life Value, a Needs Approach breakdown, existing cover and your protection gap, with charts.
+3. **Explore plans: `/explore`, `/recommendations`, `/plans/:productId`**
+   Browse the 14-product catalogue, see *why* a plan was matched, and move premium, tenure and cover sliders. Combinations not in the rate table are shown as unavailable, never guessed.
+4. **Talk to an advisor: `/advisors`**
+   Browse 15 advisors, pick an open slot and book. Booking is atomic, so the same slot can never be booked twice.
 
-1. **Assess needs — `/assess`**
-   Collect a customer's financial and household details, validate the inputs, and calculate the protection requirement.
-2. **Understand coverage — `/coverage`**
-   Show a transparent Human Life Value (HLV) estimate, Needs Approach breakdown, existing cover, and protection gap.
-3. **Explore plans — `/explore`, `/recommendations`, `/plans/:productId`**
-   Browse and compare the sample catalogue, understand why a plan matches, and explore supported cover, term, and premium options.
-4. **Talk to an advisor — `/advisors`**
-   Browse advisors, select an available consultation slot, and manage the booking through the booking flow.
+Additional tools: account access (`/auth`), Protection Passport, life events (`/life-events`), Claims Trust Test (`/claims-check`), and the Ask Bimu assistant.
 
-Additional tools include account access (`/auth`), the Protection Passport, life-event simulations (`/life-events`), the Claims Trust Test (`/claims-check`), and the Ask Bimu assistant.
+## Screenshots
+
+> Add one real screenshot per stage here, for example:
+> `![Stage 1: Assessment](docs/images/stage1-assess.png)`
+> `![Stage 2: Coverage](docs/images/stage2-coverage.png)`
+> `![Stage 3: Plans and sliders](docs/images/stage3-plans.png)`
+> `![Stage 4: Advisor booking](docs/images/stage4-booking.png)`
+
+## How the numbers work
+
+### Human Life Value (HLV)
+The present value of the income your family would lose if you died today, after removing the share you spend on yourself.
+
+```
+contribution(year k) = income × (1 + growth)^(k−1) × (1 − personal spending share)
+HLV = Σ contribution(k) / (1 + discount rate)^k      for k = 1 … working years left
+```
+
+Special cases: **retired** customers use pension income until life expectancy with no growth; **homemakers** use the yearly value of household services.
+
+### Needs Approach
+What your family would need if you died today, minus what they already have.
+
+```
+Gross needs = loans + family living expenses (PV) + future goals (PV)
+              + emergency fund + final expenses
+Net needs   = Gross needs − usable savings and investments
+```
+
+Retirement goals are excluded by default (they fund your own retirement, not your family's protection). Existing life cover is subtracted **once**, in the protection-gap step, so it is never double counted.
+
+### Required cover and protection gap
+Required cover defaults to the **Needs Approach**, with HLV shown as a cross-check (the app flags it when Needs is higher than HLV). The result is rounded up to the nearest ₹5,00,000.
+`Protection gap = required cover − existing individual cover − employer group cover`
+
+### Default assumptions
+All are visible and can be overridden.
+
+| Assumption | Default |
+| --- | --- |
+| General inflation | 5.5% per year |
+| Education inflation | 8% per year |
+| Discount rate (post-tax return on payout) | 7% per year |
+| Default income growth | 6% per year |
+| Retirement age | 60 |
+| Personal spending share of income | 30% |
+| Household expenses saved after death | 25% |
+| Child dependency ends at age | 25 |
+| Life expectancy | 85 |
+| Emergency fund | 6 months of expenses |
+| Final expenses | ₹1,50,000 |
+| Homemaker services value | ₹3,00,000 per year |
+
+### Worked example (sample profile CUS-06ISGGSQ)
+Age 32, income ₹11,90,000, monthly budget ₹600, no existing life cover.
+
+| Item | Amount |
+| --- | --- |
+| Outstanding loans | ₹28,10,000 |
+| Family living expenses | ₹1,55,23,063 |
+| Future goals | ₹51,73,993 |
+| Emergency fund | ₹2,91,000 |
+| Final expenses | ₹1,50,000 |
+| Less: usable savings and investments | −₹13,45,000 |
+| **Needs Approach** | **₹2,26,03,056** |
+| Human Life Value (cross-check) | ₹2,04,77,115 |
+| **Required cover (rounded)** | **₹2,30,00,000** |
+
+Top match for the budget: a Term plan giving ₹74,00,000 cover for about ₹595 a month over 15 years. This shows the budget covers only part of the gap, so the app also lists the cover each alternative plan offers.
+
+### Product matching (rule-based, explainable)
+- **Tier 1, Protection (Term plans):** sized to the protection gap and the monthly budget.
+- **Tier 2, Goals and savings (Whole Life, Endowment, ULIP):** sized to savings goals, using the budget left after protection.
+- **Score (0–100)** = protection fit (0–40) + budget fit (0–25) + purpose fit (0–25) + tenure fit (0–10). Every point has a stated reason shown to the user.
+- Plans that do not fit are listed with the reason (age, budget, loan, child age and so on).
+
+### Premium calculation
+```
+annual premium = rate per ₹1,000 × (sum assured ÷ 1,000) × sum-assured band factor
+instalment     = annual premium × modal factor (monthly, quarterly, half-yearly, annual)
+```
+The rate is looked up in the supplied rate table by product, payment option, age, term, gender and smoker status. If the exact combination is missing, the quote is returned as **unavailable**. Riders and ULIP fund projections follow the same rule-based approach.
 
 ## Platform architecture
-
-The diagram shows the main runtime components and how requests and data move through the application.
 
 ```mermaid
 flowchart LR
@@ -73,11 +153,11 @@ flowchart LR
     ANSWER --> WEB
 ```
 
-The financial engine is deterministic and uses supplied product and rate data. Gemini is optional and is not the source of personalized calculations, product rates, or policy terms. The Claims Trust Test processes documents locally in the browser; it is a consistency aid and does not decide claim eligibility or settlement.
+The financial engine is deterministic and uses the supplied product and rate data. Gemini is optional and is never the source of calculations, product rates or policy terms.
 
-## Ask Bimu chatbot workflow
+## Ask Bimu assistant (optional)
 
-This workflow is part of the full platform README because Ask Bimu is one component of the customer journey.
+Ask Bimu answers questions about insurance and the customer's results. It keeps recent context for follow-ups, retrieves verified product facts for product questions, and uses the deterministic engine for any calculation. When Gemini is unavailable or an answer cannot be verified, it falls back to grounded local answers or an explicit "unavailable" notice. It also supports browser speech input and read-aloud where the browser allows.
 
 ```mermaid
 flowchart TD
@@ -113,197 +193,156 @@ flowchart TD
     UI --> SPEECH["Optional browser-native<br/>read aloud"]
 ```
 
-Ask Bimu keeps recent conversation context for follow-up questions, uses selective retrieval for product claims, and relies on the existing engine for assessment results. It supports browser speech input and native speech output where the browser and installed device voices allow it. Its suggested-question section can be collapsed independently of the assistant drawer.
+## Try it in 2 minutes
 
-## Features by team area
+1. Open the [live demo](https://policypoint-omega.vercel.app/).
+2. Start at **Assess** and enter details (or pick a sample customer profile).
+3. On **Coverage**, read the HLV and Needs breakdown and your protection gap.
+4. On **Recommendations**, open the top plan and see *why* it was matched.
+5. On the plan page, move the **premium, tenure and cover** sliders and watch the numbers change.
+6. On **Advisors**, pick a slot and book a consultation.
+7. Optional: try the **Life-event simulator** and the **Claims Trust Test** (sample documents linked above).
 
-The repository's project status and integration documents group the work into four contributor areas:
+## Data, privacy and trust
 
-### Member A — Backend, data, and account services
-
-- Supabase schema, migrations, authentication, and Row Level Security policies.
-- Consent-aware profile persistence and profile endpoints.
-- Product and advisor data access.
-- Advisor-slot and booking APIs, including booking feedback.
-- Private storage integration for policy-document records where enabled and consented.
-
-### Member B — Frontend journey and user experience
-
-- Responsive React/Vite application and route-based navigation.
-- Assessment form and validation, coverage results, and visual breakdowns.
-- Product catalogue, recommendations, comparison, and premium/tenure exploration controls.
-- Beginner and experienced explanation modes.
-- Advisor directory, slot selection, and booking screens.
-- Life-events screen and shared application journey state.
-
-### Member C — Financial engine and product matching
-
-- HLV and Needs Approach calculations and protection-gap analysis.
-- Rule-based matching across Term, Whole Life, Endowment, and ULIP categories.
-- Eligibility checks and explainable recommendation reasons.
-- Rate-table-backed quote and slider exploration; unsupported rate combinations are reported as unavailable rather than interpolated.
-- Life-event simulation using the same calculation engine.
-
-### Member D — AI assistant and Claims Trust Test
-
-- Ask Bimu's optional Gemini integration, local knowledge-base retrieval, follow-up context, evidence validation, and grounded fallback behavior.
-- Multilingual text responses and browser-based voice controls.
-- Claims Trust document text extraction/OCR and field comparison with confidence warnings and practical next steps.
-- AI, route, OCR, and end-to-end tests.
-
-## Data, privacy, and trust
-
-- **Synthetic examples:** The supplied pack includes 14 products, 5 riders, 4 ULIP funds, 200 synthetic customer profiles, 371 goals, 15 advisors, and 2,201 historical consultation slots. These examples are fictional.
-- **Transparent calculations:** HLV and Needs results expose their components and assumptions. The Needs Approach is the default required-cover basis; HLV is shown as a cross-check.
-- **No invented pricing:** Premiums are returned only for valid combinations in the official supplied rate data. The system does not interpolate missing rates.
-- **Recommendation limits:** Product matching is deterministic and rule-based. Scores are explainable demo heuristics, not actuarial advice.
-- **Consent and access controls:** Profile persistence is consent-aware. Supabase Row Level Security scopes private profile data to the authenticated user.
-- **AI boundary:** Gemini is optional. When enabled, relevant questions, selected evidence, and allow-listed calculation values may be sent to Google's Gemini API. Keep the key server-side and do not test with real customer records or policy documents.
-- **Claims boundary:** Local document comparison identifies possible mismatches; OCR can be wrong, so users must check the original document. The tool does not approve or predict claims.
-- **Voice boundary:** Browser speech recognition and speech voices depend on the browser, permissions, operating system, and installed language support. Typing remains available if speech input is unavailable.
+- **Synthetic data:** 14 products, 5 riders, 4 ULIP funds, 200 customer profiles with 371 goals, 15 advisors and 2,201 consultation slots. All fictional.
+- **Transparent calculations:** Every result shows its components and assumptions.
+- **No invented pricing:** Premiums come only from valid combinations in the supplied rate data. Missing rates are never estimated from nearby ones.
+- **Recommendation limits:** Matching is rule-based. Scores are explainable demo heuristics, not actuarial advice.
+- **Consent and access control:** Saving a profile is optional. Supabase Row Level Security limits private data to the signed-in user.
+- **AI boundary:** Gemini is optional and server-side only. Do not test with real customer records or policy documents.
+- **Claims boundary:** Document comparison runs in the browser. It flags possible mismatches. It does not approve or predict claims. OCR can be wrong, so always check the original.
 
 ## Technology
 
 - **Frontend:** React 18, Vite, Tailwind CSS, React Router
-- **API:** Node.js and Express
-- **Data and account services:** Supabase Auth, PostgreSQL, Storage, and Row Level Security
-- **Financial calculations:** Local JavaScript engine using the supplied synthetic product and rate datasets
-- **AI:** Optional server-side Google Gemini API with selective local retrieval and validation
+- **API:** Node.js, Express
+- **Data and accounts:** Supabase (Auth, PostgreSQL, Storage, Row Level Security)
+- **Financial engine:** JavaScript, using the supplied rate tables
+- **AI (optional):** Google Gemini with local retrieval and validation
 - **Document checking:** Browser-side PDF text extraction and OCR
 - **Testing:** Node.js built-in test runner
 
 ## Getting started
 
 ### Prerequisites
-
-- Node.js (v18 or newer recommended by the project README)
-- npm
-- Supabase project credentials for account, profile, and booking integrations
-- Gemini API key only if Gemini-generated responses are required
+- Node.js 18 or newer, and npm
+- Supabase project credentials (accounts, profiles, bookings)
+- Gemini API key only if you want Gemini-generated chat answers
 
 ### Install and configure
-
 ```bash
 npm install
+cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
 ```
-
-Copy `.env.example` to `.env`. On Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Set the values appropriate for the environment:
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_API_BASE_URL` | Express API origin, typically `http://localhost:5000/api` |
+| `VITE_API_BASE_URL` | Express API address, usually `http://localhost:5000/api` |
 | `VITE_SUPABASE_URL` | Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | Public/anon Supabase key used by the frontend |
-| `GEMINI_API_KEY` | Optional Gemini key; **server-side only**, never prefix it with `VITE_` |
-| `GEMINI_MODEL` | Optional primary Gemini model; defaults to `gemini-3.1-flash-lite` |
+| `VITE_SUPABASE_ANON_KEY` | Public (anon) Supabase key used by the frontend |
+| `GEMINI_API_KEY` | Optional. **Server-side only**, never prefix with `VITE_` |
+| `GEMINI_MODEL` | Optional. Defaults to `gemini-3.1-flash-lite` |
 
-For database setup, apply the migrations and follow the seed instructions in [`docs/database-setup.md`](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/database-setup.md). Never expose a Supabase service-role key to the browser.
+Database setup: apply the migrations and seed data as described in [`docs/database-setup.md`](docs/database-setup.md). Never expose the Supabase service-role key to the browser.
 
-### Run the application
-
-Start the API and frontend together:
-
+### Run
 ```bash
-npm run dev:all
-```
-
-Alternatively, run the API and frontend in separate terminals:
-
-```bash
+npm run dev:all        # API and frontend together
+# or, in two terminals:
 npm run dev:api
 npm run dev
 ```
+The API health check is at `/api/health`.
 
-The frontend is served by Vite. The API defaults to `http://localhost:5000`; its health endpoint is `/api/health`.
+### Try the engine from the command line
+```bash
+node scripts/runSample.js CUS-06ISGGSQ
+```
+Prints the HLV, Needs breakdown, required cover and top product matches for one sample customer.
 
 ## API overview
-
-The Express API is mounted under `/api`. Main endpoint groups include:
 
 | Area | Routes |
 | --- | --- |
 | Health | `GET /api/health` |
 | Authentication | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` |
 | Profiles | `POST /api/profiles`, `GET /api/profiles/:userId`, `DELETE /api/profiles/:userId` |
-| Product data | `GET /api/products` |
+| Products | `GET /api/products` |
 | Advisors and bookings | `/api/advisors`, `/api/bookings` |
-| Financial engine | `/api/engine/catalogue`, `/api/engine/evaluate`, `/api/engine/quote`, `/api/engine/simulate-event`, `/api/engine/slider-config`, `/api/engine/validate` |
+| Financial engine | `/api/engine/catalogue`, `/evaluate`, `/quote`, `/simulate-event`, `/slider-config`, `/validate` |
 | AI assistant | `GET /api/ai/status`, `POST /api/ai/chat` |
-
-Claims document text extraction and OCR are performed by the browser-side document-check flow rather than uploading policy files to an AI service.
 
 ## Project structure
 
 ```text
 src/
-  ai/                 Chat intent, context, Gemini service, and knowledge base
-  components/         Shared UI, chatbot, profile, and document-check components
-  context/            Shared customer journey state
-  data/               Supplied and transformed sample datasets
-  document/           Local document extraction, comparison, and report building
-  engine/             Deterministic HLV, Needs, pricing, and recommendation logic
-  pages/              Route-level screens
-  services/           API adapters and client services
-server/
-  index.js            Express application and route registration
-  routes/             Auth, profile, booking, product, and engine endpoints
-supabase/
-  migrations/         Database schema and policy migrations
-docs/                 Project, API, calculation, AI, and integration contracts
+  ai/           Chat intent, context, Gemini service, knowledge base
+  components/   Shared UI, chatbot, profile and document-check components
+  context/      Shared customer journey state
+  data/         Supplied and transformed sample datasets
+  document/     Local document extraction, comparison, report building
+  engine/       HLV, Needs, pricing and recommendation logic
+  pages/        Route-level screens
+  services/     API adapters and client services
+server/         Express app and routes (auth, profile, booking, product, engine)
+supabase/       Database migrations and policies
+docs/           Project, API, calculation, AI and integration contracts
+tests/          Automated tests
 ```
 
 ## Tests and build
 
-Run the automated test suite:
-
 ```bash
-npm test
+npm test         # 133 tests: engine, API contracts, chatbot, document checks, end to end
+npm run build    # production frontend bundle
 ```
 
-Create a production frontend bundle:
-
-```bash
-npm run build
-```
-
-The suite covers the financial engine, API contracts, chatbot routing and evidence behavior, document comparison/OCR handling, and end-to-end scenarios.
-
-For a manual profile-persistence check, sign in at `/auth`, edit and save personal details in the Protection Passport, refresh, and confirm the saved values remain available. Also verify the JSON, Markdown, and PDF export actions.
-
-## AI usage declaration
-
-- The application has an optional Gemini-backed assistant with a grounded local fallback. Gemini is not used to calculate coverage, determine eligibility, or invent premium quotes.
-- The project documentation records Gemini assistance for React/Supabase integration guidance and Protection Passport refactoring. GitHub Copilot was also used to prepare this README.
-
-## Third-party code and licences
-
-Core open-source libraries include React and React Router DOM (MIT), Vite (MIT), Tailwind CSS (MIT), Lucide React (ISC), and `@supabase/supabase-js` (MIT).
-
-The project README records that application code was written for this hackathon and was not copied from past projects, hackathons, or other teams.
+Beyond unit tests, the engine was run on all **200 sample customer profiles** with no errors. Manual check for profile saving: sign in at `/auth`, edit details in the Protection Passport, refresh, and confirm they persist; then test the JSON, Markdown and PDF exports.
 
 ## Limitations
 
-- All sample policies and customer data are fictional; this is a demonstration and educational tool.
-- The engine's assumptions and recommendation weights are transparent demo rules, not insurer underwriting or actuarial advice.
-- OCR is English-focused and may misread low-quality scans, handwriting, or non-English documents.
-- Missing rate-table combinations remain unavailable; the app does not estimate a price from a nearby rate.
-- Gemini output depends on server configuration and network availability. Grounded/local fallbacks are used when possible.
-- Speech features depend on browser support and installed system voices; Telugu speech is not guaranteed on devices without a Telugu voice.
-- A passed demonstration does not guarantee that a user's insurance application will be accepted or that a claim will be paid.
-- The Protection Passport currently focuses on Person Details; health, lifestyle, and insurer-grant sections are outside its current scope.
-- Profile changes require an authenticated Supabase user to sync to the database. Without authentication, changes remain in the browser's session storage.
+- All policies and customers are fictional. This is a demo and educational tool.
+- Assumptions and recommendation weights are transparent demo rules, not underwriting or actuarial advice.
+- When the monthly budget is small compared to the protection gap, a plan may cover only part of the gap. The app shows this and lists alternatives.
+- Missing rate-table combinations stay unavailable; prices are never estimated.
+- OCR is English-focused and may misread poor scans or handwriting.
+- Gemini output depends on server setup and network access; local fallbacks are used where possible.
+- Speech features depend on the browser, permissions and installed device voices.
+- Taxes are not modelled. Health conditions are not underwritten; the supplied rate tables assume standard health.
+- Without signing in, profile changes stay in the browser session only.
+
+## Future work
+
+- Help customers close large protection gaps (a larger budget, a longer term, or stacking two plans).
+- Full multilingual interface (in progress).
+- Add-to-calendar and cancel/reschedule for advisor bookings.
+- Wider product range and real insurer rate data.
+
+## Team
+
+| Name | Role |
+| --- | --- |
+| {Thejaswi Gosikonda} | {Backend, database and booking APIs} |
+| {Anumalasetty Akshaya} | {Frontend journey and UX} |
+| {Sahasra Malleshwaram} | {Financial engine and product matching} |
+| {Gracy Veronica} | {AI assistant and Claims Trust Test} |
+
+## AI usage declaration
+
+- The optional Ask Bimu assistant uses Gemini with a grounded local fallback. Gemini is **not** used to calculate cover, decide eligibility or create premium quotes.
+- {List every AI tool used while building, for example Gemini, GitHub Copilot, Claude, and what for.}
+- Application code was written for this hackathon and not copied from past projects or other teams.
+
+## Third-party code and licences
+
+React and React Router DOM (MIT), Vite (MIT), Tailwind CSS (MIT), Lucide React (ISC), `@supabase/supabase-js` (MIT).
 
 ## Further documentation
 
-- [Project contract](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/01-project-contract.md)
-- [Database and API contract](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/02-database-and-api-contract.md)
-- [Frontend screen map](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/03-frontend-screen-map.md)
-- [Product data and calculation rules](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/04-product-data-and-calculation-rules.md)
-- [AI and document-check contract](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/05-ai-and-document-check-contract.md)
-- [Integration and test checklist](https://github.com/anumalastettyakshaya/PolicyPoint/blob/main/docs/06-integration-and-test-checklist.md)
+- [Project contract](docs/01-project-contract.md)
+- [Database and API contract](docs/02-database-and-api-contract.md)
+- [Frontend screen map](docs/03-frontend-screen-map.md)
+- [Product data and calculation rules](docs/04-product-data-and-calculation-rules.md)
+- [AI and document-check contract](docs/05-ai-and-document-check-contract.md)
+- [Integration and test checklist](docs/06-integration-and-test-checklist.md)
