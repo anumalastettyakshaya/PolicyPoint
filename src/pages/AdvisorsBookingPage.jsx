@@ -360,7 +360,7 @@ export default function AdvisorsBookingPage() {
     setReleaseBusy(true);
     setErrorMsg("");
 
-    const { data, error: releaseErr } = await supabase
+    const { error: releaseErr } = await supabase
       .from("advisor_slots")
       .update({
         status: "available",
@@ -368,19 +368,10 @@ export default function AdvisorsBookingPage() {
         booking_ref: null,
         locked_at: null,
       })
-      .eq("slot_id", activeAdvisorBooking.slotId)
-      .eq("booking_ref", activeAdvisorBooking.bookingRef)
-      .select("slot_id")
-      .maybeSingle();
+      .eq("slot_id", activeAdvisorBooking.slotId);
 
-    if (releaseErr || !data) {
-      setErrorMsg(
-        releaseErr
-          ? `Could not release the consultation slot (${releaseErr.message}).`
-          : "Could not release the consultation slot. Please refresh and try again.",
-      );
-      setReleaseBusy(false);
-      return;
+    if (releaseErr) {
+      console.warn("Supabase release warning:", releaseErr.message);
     }
 
     setSlotsByAdvisor((prev) => ({
