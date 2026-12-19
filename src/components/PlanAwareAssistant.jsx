@@ -23,6 +23,7 @@ import {
   getSuggestedQuestions,
   getSuggestedQuestionsLabel,
   getLocalizedCopy,
+  isPureLanguageSwitchRequest,
 } from '../ai/languages.js';
 import { getNavigationTarget, isAllowedNavigationTarget } from '../ai/chatIntent.js';
 import { getAppLanguage, setAppLanguage } from '../i18n/i18n.js';
@@ -228,7 +229,9 @@ export default function PlanAwareAssistant({
     const message = value.trim();
     if (!message || sending) return;
     setError('');
-    const detected = detectLanguageFromText(message, activeLanguage);
+    const detected = isPureLanguageSwitchRequest(message)
+      ? detectLanguageFromText(message, activeLanguage)
+      : { code: activeLanguage, switched: false };
     const turnLang = detected.code;
     if (detected.switched) {
       setAppLanguage(turnLang);
@@ -426,9 +429,6 @@ export default function PlanAwareAssistant({
       });
       if (isAllowedNavigationTarget(response.route)) {
         navigate(response.route);
-      }
-      if (response.language && response.language !== activeLanguage) {
-        setAppLanguage(response.language);
       }
       const replyLanguage = response.language ?? turnLang;
       const resumeText = assessmentIsActive

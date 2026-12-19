@@ -239,6 +239,26 @@ test('handles greetings without searching for policy facts', async () => {
   assert.equal(result.notice, undefined);
 });
 
+test('uses the selected page language unless the user explicitly requests a language switch', async () => {
+  const service = createPlanChatService({ knowledgeBase });
+  const englishPage = await service.askPlanChatbot({
+    message: 'నాకు బీమా వివరాలు చెప్పండి',
+    language: 'en',
+  });
+  const teluguPage = await service.askPlanChatbot({
+    message: 'Explain sum assured.',
+    language: 'te',
+  });
+  const explicitSwitch = await service.askPlanChatbot({
+    message: 'Telugu',
+    language: 'en',
+  });
+
+  assert.equal(englishPage.language, 'en');
+  assert.equal(teluguPage.language, 'te');
+  assert.equal(explicitSwitch.language, 'te');
+});
+
 test('answers a greeting directly without requesting policy evidence', () => {
   const result = answerFromEvidence({
     message: 'Hi!',
