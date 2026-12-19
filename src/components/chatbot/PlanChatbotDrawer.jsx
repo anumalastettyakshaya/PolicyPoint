@@ -18,8 +18,8 @@ export default function PlanChatbotDrawer({ isOpen, onClose }) {
   const hasConversation = Array.isArray(chatMessages) && chatMessages.length > 1;
 
   useEffect(() => {
-    if (isOpen) setMinimized(false);
-  }, [isOpen]);
+    if (isOpen || chatbotOpen) setMinimized(false);
+  }, [isOpen, chatbotOpen]);
 
   const handleMinimize = () => {
     setMinimized(true);

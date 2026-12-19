@@ -44,9 +44,12 @@ app.use('/api/products', productRoutes);
 app.use('/api/engine', engineRoutes);
 
 app.get('/api/ai/status', (_req, res) => {
+  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY);
   res.json({
-    mode: process.env.GEMINI_API_KEY ? 'gemini' : 'grounded-fallback',
-    model: process.env.GEMINI_API_KEY ? process.env.GEMINI_MODEL ?? 'gemini-3.1-flash-lite' : null,
+    mode: geminiConfigured ? 'gemini-configured' : 'grounded-fallback',
+    geminiConfigured,
+    providerValidation: 'not-checked',
+    model: geminiConfigured ? process.env.GEMINI_MODEL ?? 'gemini-3.1-flash-lite' : null,
   });
 });
 app.post('/api/ai/chat', createAiChatHandler({ chatService }));
