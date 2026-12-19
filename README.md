@@ -274,6 +274,19 @@ npm run build
 
 The suite covers the financial engine, API contracts, chatbot routing and evidence behavior, document comparison/OCR handling, and end-to-end scenarios.
 
+For a manual profile-persistence check, sign in at `/auth`, edit and save personal details in the Protection Passport, refresh, and confirm the saved values remain available. Also verify the JSON, Markdown, and PDF export actions.
+
+## AI usage declaration
+
+- The application has an optional Gemini-backed assistant with a grounded local fallback. Gemini is not used to calculate coverage, determine eligibility, or invent premium quotes.
+- The project documentation records Gemini assistance for React/Supabase integration guidance and Protection Passport refactoring. GitHub Copilot was also used to prepare this README.
+
+## Third-party code and licences
+
+Core open-source libraries include React and React Router DOM (MIT), Vite (MIT), Tailwind CSS (MIT), Lucide React (ISC), and `@supabase/supabase-js` (MIT).
+
+The project README records that application code was written for this hackathon and was not copied from past projects, hackathons, or other teams.
+
 ## Limitations
 
 - All sample policies and customer data are fictional; this is a demonstration and educational tool.
@@ -283,6 +296,8 @@ The suite covers the financial engine, API contracts, chatbot routing and eviden
 - Gemini output depends on server configuration and network availability. Grounded/local fallbacks are used when possible.
 - Speech features depend on browser support and installed system voices; Telugu speech is not guaranteed on devices without a Telugu voice.
 - A passed demonstration does not guarantee that a user's insurance application will be accepted or that a claim will be paid.
+- The Protection Passport currently focuses on Person Details; health, lifestyle, and insurer-grant sections are outside its current scope.
+- Profile changes require an authenticated Supabase user to sync to the database. Without authentication, changes remain in the browser's session storage.
 
 ## Further documentation
 
