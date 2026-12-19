@@ -279,6 +279,55 @@
   gap: 0.4rem;
 }
 
+.pp-suggestion-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: #9B111E;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pp-suggestion-toggle:focus-visible {
+  outline: 2px solid #EA580C;
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+.pp-suggestion-chevron {
+  flex: 0 0 auto;
+  transition: transform 180ms ease;
+}
+
+.pp-suggestion-chevron.is-expanded {
+  transform: rotate(180deg);
+}
+
+.pp-question-chips-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 180ms ease, opacity 180ms ease;
+}
+
+.pp-question-chips-panel.is-expanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.pp-question-chips-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .pp-question-chips button {
   cursor: pointer;
   padding: 0.38rem 0.7rem;
@@ -295,6 +344,13 @@
 .pp-question-chips button:hover:not(:disabled) {
   background: #FFE6C7;
   border-color: #EA580C;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-suggestion-chevron,
+  .pp-question-chips-panel {
+    transition: none;
+  }
 }
 
 .pp-chat-form {
