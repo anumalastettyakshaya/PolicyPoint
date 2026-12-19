@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { detectLanguageFromText, getLanguageMeta } from '../ai/languages.js';
+import {
+  getMissingVoiceMessage,
+  getSpeechSynthesisErrorMessage,
+  getVoiceRecognitionMessage,
+  getVoiceUnsupportedMessage,
+} from '../ai/voiceMessages.js';
+import { findMatchingSpeechVoice, splitSpeechText } from '../ai/voiceSupport.js';
 
 function getRecognitionConstructor() {
   if (typeof window === 'undefined') return null;
@@ -19,7 +26,7 @@ export default function VoiceAssistantControls({ onTranscript, language = 'en' }
 
   function startListening() {
     if (!Recognition) {
-      setMessage('Voice typing is not supported in this browser. You can still type your question.');
+      setMessage(getVoiceUnsupportedMessage(language));
       return;
     }
 
@@ -37,11 +44,7 @@ export default function VoiceAssistantControls({ onTranscript, language = 'en' }
     };
     recognition.onerror = (event) => {
       setListening(false);
-      setMessage(event.error === 'not-allowed' || event.error === 'service-not-allowed'
-        ? 'Microphone access was not allowed. You can still type your question.'
-        : event.error === 'language-not-supported'
-          ? `This browser cannot recognize ${langMeta.label} speech. Choose another language or type your answer.`
-        : 'Voice typing could not start. You can still type your question.');
+      setMessage(getVoiceRecognitionMessage(event.error, language, langMeta.label));
     };
     recognition.onend = () => setListening(false);
     recognitionRef.current = recognition;
@@ -49,9 +52,17 @@ export default function VoiceAssistantControls({ onTranscript, language = 'en' }
     try {
       recognition.start();
       setListening(true);
-    } catch {
+    } catch (error) {
       setListening(false);
-      setMessage('The microphone could not be started. You can still type your question.');
+      const errorName = error?.name;
+      const errorCode = errorName === 'NotAllowedError' || errorName === 'SecurityError'
+        ? 'not-allowed'
+        : errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError'
+          ? 'audio-capture'
+          : errorName === 'InvalidStateError'
+            ? 'aborted'
+            : 'unknown';
+      setMessage(getVoiceRecognitionMessage(errorCode, language, langMeta.label));
     }
   }
 
@@ -83,21 +94,12 @@ function cleanTextForSpeech(raw) {
     .trim();
 }
 
-function pickMatchingVoice(bcp47) {
-  if (typeof window === 'undefined' || !window.speechSynthesis?.getVoices) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices?.length) return null;
-  const exact = voices.find((v) => v.lang?.toLowerCase() === bcp47.toLowerCase());
-  if (exact) return exact;
-  const prefix = bcp47.split('-')[0].toLowerCase();
-  return voices.find((v) => v.lang?.toLowerCase().startsWith(prefix)) ?? null;
-}
-
 export function VoiceReplyControls({ speechText, language = 'en' }) {
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [voicesReady, setVoicesReady] = useState(0);
   const [voiceNotice, setVoiceNotice] = useState('');
+  const playbackRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.speechSynthesis?.addEventListener) return undefined;
@@ -108,26 +110,59 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
 
   useEffect(() => {
     if (!speechText || muted || typeof window === 'undefined' || !window.speechSynthesis) return undefined;
+    playbackRef.current = null;
     window.speechSynthesis.cancel();
     setPaused(false);
+    setVoiceNotice('');
     const spoken = cleanTextForSpeech(speechText);
     if (!spoken) return undefined;
     const detectedCode = detectLanguageFromText(speechText, language).code;
-    const bcp47 = getLanguageMeta(detectedCode).bcp47;
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    utterance.lang = bcp47;
-    const matchedVoice = pickMatchingVoice(bcp47);
-    if (matchedVoice) utterance.voice = matchedVoice;
-    setVoiceNotice(matchedVoice ? '' : `No installed ${getLanguageMeta(detectedCode).label} voice was found. Your browser may use its default voice.`);
-    // Slightly slower rate so explanations remain clear for all listeners
-    utterance.rate = 0.9;
-    utterance.onend = () => setPaused(false);
-    utterance.onerror = () => setPaused(false);
-    window.speechSynthesis.speak(utterance);
-    return () => window.speechSynthesis.cancel();
+    const detectedLanguage = getLanguageMeta(detectedCode);
+    const bcp47 = detectedLanguage.bcp47;
+    const matchedVoice = findMatchingSpeechVoice(window.speechSynthesis.getVoices(), bcp47);
+    if (!matchedVoice) {
+      setVoiceNotice(getMissingVoiceMessage(detectedCode, detectedLanguage.label));
+      return undefined;
+    }
+
+    const chunks = splitSpeechText(spoken);
+    const playback = { chunkIndex: 0, utterance: null };
+    playbackRef.current = playback;
+    setVoiceNotice('');
+
+    const speakNextChunk = () => {
+      if (playbackRef.current !== playback) return;
+      if (playback.chunkIndex >= chunks.length) {
+        playbackRef.current = null;
+        setPaused(false);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[playback.chunkIndex]);
+      playback.chunkIndex += 1;
+      playback.utterance = utterance;
+      utterance.lang = bcp47;
+      utterance.voice = matchedVoice;
+      utterance.rate = 0.9;
+      utterance.onend = speakNextChunk;
+      utterance.onerror = () => {
+        if (playbackRef.current !== playback) return;
+        playbackRef.current = null;
+        setPaused(false);
+        setVoiceNotice(getSpeechSynthesisErrorMessage(detectedCode));
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
+    speakNextChunk();
+    return () => {
+      if (playbackRef.current !== playback) return;
+      playbackRef.current = null;
+      window.speechSynthesis.cancel();
+    };
   }, [speechText, muted, language, voicesReady]);
 
   useEffect(() => () => {
+    playbackRef.current = null;
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }, []);
 
@@ -143,6 +178,7 @@ export function VoiceReplyControls({ speechText, language = 'en' }) {
   }
 
   function stopSpeaking() {
+    playbackRef.current = null;
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     setPaused(false);
   }

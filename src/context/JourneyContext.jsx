@@ -6,6 +6,8 @@ const JourneyContext = createContext(null);
 
 export const ASSESSMENT_STORAGE_KEY = 'abhaya_assessment_form';
 const EVALUATION_STORAGE_KEY = 'abhaya_evaluation_result';
+export const ACTIVE_ADVISOR_BOOKING_STORAGE_KEY = 'abhaya_active_advisor_booking';
+export const BOOKED_ADVISOR_SLOTS_STORAGE_KEY = 'abhaya_booked_advisor_slots';
 
 export const EMPTY_ASSESSMENT_FORM = {
   age: '',
@@ -37,7 +39,7 @@ const initialAssessment = {
   desiredTenure: 20,
   affordableMonthlyPremium: '',
   paymentFrequency: 'Annual',
-  goals: [], // Connected to customer_goals schema from Member C
+  goals: [{ name: '', targetYear: '', estimatedAmount: '' }], // Connected to customer_goals schema from Member C
   saveConsent: false, // false = "Use once — don't save"
 };
 
@@ -47,6 +49,17 @@ function readStoredJson(key, fallback) {
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function readLocalStorageJson(key, fallback) {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
   } catch {
     return fallback;
   }
@@ -117,6 +130,34 @@ export function JourneyProvider({ children }) {
     mode: null,
   }]);
   const [autoScrollNonce, setAutoScrollNonce] = useState(0);
+  const [activeAdvisorBooking, setActiveAdvisorBooking] = useState(() =>
+    readLocalStorageJson(ACTIVE_ADVISOR_BOOKING_STORAGE_KEY, null),
+  );
+  const [bookedAdvisorSlots, setBookedAdvisorSlots] = useState(() => {
+    const storedSlots = readLocalStorageJson(BOOKED_ADVISOR_SLOTS_STORAGE_KEY, []);
+    return Array.isArray(storedSlots) ? storedSlots : [];
+  });
+
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (activeAdvisorBooking) {
+          localStorage.setItem(
+            ACTIVE_ADVISOR_BOOKING_STORAGE_KEY,
+            JSON.stringify(activeAdvisorBooking),
+          );
+        } else {
+          localStorage.removeItem(ACTIVE_ADVISOR_BOOKING_STORAGE_KEY);
+        }
+        localStorage.setItem(
+          BOOKED_ADVISOR_SLOTS_STORAGE_KEY,
+          JSON.stringify(bookedAdvisorSlots),
+        );
+      }
+    } catch {
+      // Ignore local storage errors cleanly
+    }
+  }, [activeAdvisorBooking, bookedAdvisorSlots]);
 
   useEffect(() => {
     try {
@@ -278,6 +319,10 @@ export function JourneyProvider({ children }) {
         chatMessages,
         setChatMessages,
         autoScrollNonce,
+        activeAdvisorBooking,
+        setActiveAdvisorBooking,
+        bookedAdvisorSlots,
+        setBookedAdvisorSlots,
         bookingConfirmation,
         setBookingConfirmation,
         apiNotice,

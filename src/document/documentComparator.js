@@ -1,4 +1,4 @@
-﻿import { buildClaimsTrustReport } from './reportBuilder.js';
+import { buildClaimsTrustReport } from './reportBuilder.js';
 
 export const COMPARISON_STATUSES = Object.freeze({
   MATCH: 'MATCH',
@@ -77,11 +77,11 @@ const FIELD_GUIDANCE = Object.freeze({
   premium: {
     description: 'Amount payable per instalment to keep the policy active.',
     whyItMatters: 'Confusion over the premium amount can cause missed or short payments and unintended policy lapse.',
-    mismatchAction: 'Check the modal premium amount and payment frequency on the policy schedule (note base vs GST/rider totals).',
+    mismatchAction: 'Check the modal premium amount and Mode of Premium Payment on the policy schedule (note base vs GST/rider totals).',
   },
   paymentFrequency: {
     description: 'How often premiums are paid (Annual, Half-Yearly, Quarterly, Monthly, or Single).',
-    whyItMatters: 'Misunderstanding payment frequency can lead to missed due dates and policy lapse outside the grace period.',
+    whyItMatters: 'Misunderstanding Mode of Premium Payment can lead to missed due dates and policy lapse outside the grace period.',
     mismatchAction: 'Verify the payment mode shown in the policy schedule and align your payment reminders.',
   },
   policyStartDate: {
@@ -108,7 +108,7 @@ const MONTHS = {
 
 function normalizeCurrencyAmount(text) {
   const cleaned = text
-    .replace(/^(?:rs\.?|inr|â‚¹)\s*/i, '')
+    .replace(/^(?:rs\.?|inr|₹)\s*/i, '')
     .replace(/\/-$/g, '')
     .replace(/,/g, '');
   const numericMatch = cleaned.match(/\d+(?:\.\d+)?/);
@@ -218,7 +218,7 @@ export function comparePolicyFields(enteredFields = {}, extractedFields = {}) {
     if (!extractedValue) {
       status = COMPARISON_STATUSES.NOT_FOUND;
       explanation = `${label} could not be found or extracted from the uploaded document. It may use a different label format, appear on another schedule page, or be unreadable.`;
-      nextAction = 'Check the original policy document manuallyâ€”do not assume the entered value is verified.';
+      nextAction = 'Check the original policy document manually—do not assume the entered value is verified.';
     } else if (!enteredValue) {
       status = COMPARISON_STATUSES.NEEDS_MANUAL_REVIEW;
       explanation = `The uploaded document lists "${extractedValue}"${pageRef}, but no value was entered in the form to verify it against.`;

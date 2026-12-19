@@ -37,9 +37,13 @@ export const ASSESSMENT_OPTIONAL_FINANCIAL_FIELDS = Object.freeze([
   { key: 'usableSavings', label: 'Usable savings & investments' },
   { key: 'affordableMonthlyPremium', label: 'Comfortable monthly premium budget' },
   { key: 'desiredTenure', label: 'Preferred policy term (years)' },
-  { key: 'paymentFrequency', label: 'Preferred payment frequency' },
+  { key: 'paymentFrequency', label: 'Preferred Mode of Premium Payment' },
   { key: 'goals', label: 'Future life goals' },
 ]);
+
+const ASSESSMENT_START_PATTERN = /\b(?:help me (?:calculate|complete|fill(?: in)?|start)|i (?:want|need) to (?:complete|fill|start)|let'?s (?:complete|start)|complete (?:my )?(?:insurance )?assessment|fill (?:in )?(?:my )?(?:assessment )?details|calculate my insurance needs|start (?:my )?assessment)\b|(?:అసెస్‌మెంట్|మూల్యాంకనం|అంచనా).{0,24}(?:పూర్తి|నింప|లెక్క)|(?:मूल्यांकन|आकलन).{0,24}(?:पूरा|भर|गणना)|(?:மதிப்பீடு).{0,24}(?:நிரப்ப|கணக்க)/i;
+const QUESTION_PATTERN = /\b(?:what|how|which|why|when|who|can you|could you|would you|should|explain|tell me|do|does|is it|are)\b|(?:ఏమి|ఎలా|ఎందుకు|ఏది|చెప్పగలరా|क्या|कैसे|क्यों|कौन|कितना|कितनी|बताएं|समझाएं)|[?？]/i;
+const FINANCIAL_UNIT_PATTERN = /₹|rs\.?|inr|रुपये|रु\.?|\b(?:crores?|cr|lakhs?|lacs?|lac|l|thousands?|k)\b|లక్ష|కోటి|వేలు|लाख|करोड़|करोड|हज़ार|हजार|லட்ச|கோடி|ஆயிரம்|ಲಕ್ಷ|ಕೋಟಿ|ಸಾವಿರ|লক্ষ|লাখ|কোটি|হাজার/i;
 
 function escapeRegex(text) {
   return String(text ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -69,6 +73,18 @@ export function parseIndianAmount(rawText) {
   return Math.round(value);
 }
 
+function parseAssessmentAmount(rawText) {
+  const amount = parseIndianAmount(rawText);
+  if (amount == null) return { amount: null, ambiguous: false };
+  const raw = normalizeMultilingualInput(rawText).trim();
+  const hasIndianGrouping = /\d{1,3}(?:,\d{2,3})+/.test(raw);
+  const digitCount = (raw.match(/\d/g) ?? []).length;
+  return {
+    amount,
+    ambiguous: !FINANCIAL_UNIT_PATTERN.test(raw) && !hasIndianGrouping && digitCount < 4,
+  };
+}
+
 function parseSmallCount(rawText) {
   const normalized = normalizeMultilingualInput(rawText).toLowerCase().trim();
   const digit = normalized.match(/\b(\d{1,2})\b/);
@@ -82,7 +98,8 @@ function parseSmallCount(rawText) {
   return null;
 }
 
-function detectPendingAssessmentSlot(history = []) {
+function detectPendingAssessmentSlot(history = [], explicitPendingField = null) {
+  if (explicitPendingField) return explicitPendingField;
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const turn = history[i];
     if (turn?.role !== 'assistant') continue;
@@ -111,17 +128,24 @@ function detectPendingAssessmentSlot(history = []) {
   return null;
 }
 
-export function extractAssessmentFieldsFromText(text, currentForm = {}, history = [], language = 'en') {
+export function extractAssessmentFieldsFromText(text, currentForm = {}, history = [], language = 'en', {
+  pendingField = null,
+} = {}) {
   const input = normalizeMultilingualInput(text).trim();
   if (!input) return { updates: {}, goalUpdates: [], fieldsMentioned: [] };
 
   const updates = {};
   const fieldsMentioned = [];
   const goalUpdates = [];
-  const pendingSlot = detectPendingAssessmentSlot(history);
+  const detectedPendingSlot = detectPendingAssessmentSlot(history, pendingField);
+  const pendingSlot = detectedPendingSlot === 'isSmokerConfirmed' ? 'isSmoker' : detectedPendingSlot;
   const lower = input.toLowerCase();
   const fieldLabels = getLocalizedCopy(language).fieldLabels ?? {};
   const label = (key, fallback) => fieldLabels[key] ?? fallback;
+  const clarifications = [];
+  const clarify = (field, reason = 'invalid') => {
+    clarifications.push({ field, reason });
+  };
 
   const record = (key, value, label) => {
     updates[key] = value;
@@ -136,11 +160,15 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     const parsedAge = Number(ageMatch[1]);
     if (parsedAge >= 18 && parsedAge <= 99) {
       record('age', String(parsedAge), `${label('age', 'Age')}: ${parsedAge}`);
+    } else {
+      clarify('age');
     }
-  } else if (pendingSlot === 'age') {
+  } else if (pendingSlot === 'age' && !QUESTION_PATTERN.test(input)) {
     const standaloneAge = parseSmallCount(input);
     if (standaloneAge != null && standaloneAge >= 18 && standaloneAge <= 99) {
       record('age', String(standaloneAge), `${label('age', 'Age')}: ${standaloneAge}`);
+    } else if (standaloneAge != null) {
+      clarify('age');
     }
   }
 
@@ -148,13 +176,15 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     record('gender', 'Female', `${label('gender', 'Gender')}: Female`);
   } else if (/\b(male|man|boy|he|him|ladka|purush|purushudu)\b|పురుషుడు|మగ|पुरुष|आदमी|ஆண்|ಪುರುಷ|पुरुष|পুরুষ/i.test(lower)) {
     record('gender', 'Male', `${label('gender', 'Gender')}: Male`);
+  } else if (pendingSlot === 'gender' && /\b(?:non[- ]?binary|other|prefer not to say)\b/i.test(lower)) {
+    clarify('gender', 'unsupported-option');
   }
 
   if (/\b(non[- ]?smoker|do not smoke|don't smoke|never smoked?|no smoking|not a smoker)\b|ధూమపానం చేయను|పొగాకు.*వాడను|పొగాకు.*లేదు|तंबाकू नहीं|धूम्रपान नहीं|புகைபிடிப்பதில்லை|புகையிலை.*இல்லை|ಧೂಮಪಾನ.*ಮಾಡುವುದಿಲ್ಲ|ತಂಬಾಕು.*ಬಳಸುವುದಿಲ್ಲ|ಧೂಮಪಾನ.*ಇಲ್ಲ|ತಂಬಾಕು.*ಇಲ್ಲ|धूम्रपान करत नाही|तंबाखू.*नाही|ধূমপান করি না|তামাক.*না/i.test(lower)) {
     updates.isSmoker = false;
     updates.isSmokerConfirmed = true;
     fieldsMentioned.push({ key: 'isSmoker', value: false, label: `${label('smoker', 'Smoking status')}: Non-smoker` });
-  } else if (/\b(?:i smoke|i am a smoker|i'm a smoker|i use tobacco|i am a tobacco user)\b|ధూమపానం చేస్తాను|పొగాకు.*వాడతాను|तंबाकू का उपयोग|धूम्रपान करता हूँ|புகைபிடிக்கிறேன்|புகையிலை பயன்படுத்துகிறேன்|ಧೂಮಪಾನ ಮಾಡುತ್ತೇನೆ|ತಂಬಾಕು ಬಳಸುತ್ತೇನೆ|तंबाखू वापरतो|धूम्रपान करते|ধূমপান করি/i.test(lower)
+  } else if (/\b(?:i smoke|i am a smoker|i'm a smoker|i use tobacco|i am a tobacco user|i vape|i use gutka|i chew tobacco)\b|ధూమపానం చేస్తాను|పొగాకు.*వాడతాను|तंबाकू का उपयोग|धूम्रपान करता हूँ|புகைபிடிக்கிறேன்|புகையிலை பயன்படுத்துகிறேன்|ಧೂಮಪಾನ ಮಾಡುತ್ತೇನೆ|ತಂಬಾಕು ಬಳಸುತ್ತೇನೆ|तंबाखू वापरतो|धूम्रपान करते|ধূমপান করি/i.test(lower)
     || (pendingSlot === 'isSmoker' && /^(?:yes|yeah|yep|i do|smoker|avunu|haan)\b|అవును|हाँ|ஆம்|ಹೌದು|हो|হ্যাঁ/i.test(lower))) {
     updates.isSmoker = true;
     updates.isSmokerConfirmed = true;
@@ -163,17 +193,19 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     updates.isSmoker = false;
     updates.isSmokerConfirmed = true;
     fieldsMentioned.push({ key: 'isSmoker', value: false, label: `${label('smoker', 'Smoking status')}: Non-smoker` });
+  } else if (pendingSlot === 'isSmoker' && /\b(?:sometimes|occasionally|not sure|maybe)\b/i.test(lower)) {
+    clarify('isSmokerConfirmed', 'invalid');
   }
 
-  // 4. Payment frequency
+  // 4. Mode of Premium Payment
   if (/\bhalf[- ]?yearly\b|\bsemi[- ]?annual\b|అర్ధ\s*వార్షిక|अर्धवार्षिक/i.test(lower)) {
-    record('paymentFrequency', 'Half-Yearly', 'Payment frequency: Half-Yearly');
+    record('paymentFrequency', 'Half-Yearly', 'Mode of Premium Payment: Half-Yearly');
   } else if (/\bquarterly\b|త్రైమాసిక|तिमाही/i.test(lower)) {
-    record('paymentFrequency', 'Quarterly', 'Payment frequency: Quarterly');
+    record('paymentFrequency', 'Quarterly', 'Mode of Premium Payment: Quarterly');
   } else if (/\bpay\s+monthly\b|\bmonthly\s+(?:mode|payment|frequency)\b/i.test(lower)) {
-    record('paymentFrequency', 'Monthly', 'Payment frequency: Monthly');
+    record('paymentFrequency', 'Monthly', 'Mode of Premium Payment: Monthly');
   } else if (/\bpay\s+annually\b|\bannual\s+(?:mode|payment|frequency)\b|\byearly\s+(?:mode|payment|frequency)\b/i.test(lower)) {
-    record('paymentFrequency', 'Annual', 'Payment frequency: Annual');
+    record('paymentFrequency', 'Annual', 'Mode of Premium Payment: Annual');
   }
 
   // 5. Annual income (English + Telugu + Hindi + Tenglish + Hinglish)
@@ -186,8 +218,14 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
   for (const pattern of incomePatterns) {
     const m = input.match(pattern);
     if (m) {
-      let amount = parseIndianAmount(m[1]);
+      const parsed = parseAssessmentAmount(m[1]);
+      let amount = parsed.amount;
       if (amount != null) {
+        if (parsed.ambiguous) {
+          clarify('annualIncome', 'ambiguous-amount');
+          matchedIncome = true;
+          break;
+        }
         if (/per\s*month|monthly|నెలకు|महीने/i.test(m[0]) && !/annual|year|annum|వార్షిక|సालाना/i.test(m[0])) {
           amount *= 12;
         }
@@ -197,13 +235,16 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
       }
     }
   }
-  if (!matchedIncome && pendingSlot === 'annualIncome') {
-    if (/\b(?:no income|zero|none|student|unemployed|0)\b|ఆదాయం లేదు|आय नहीं/i.test(lower)) {
+  if (!matchedIncome && pendingSlot === 'annualIncome' && !QUESTION_PATTERN.test(input)) {
+    if (/\b(?:no income|zero income|unemployed|0)\b|ఆదాయం లేదు|आय नहीं/i.test(lower)) {
       record('annualIncome', '0', `${label('income', 'Annual income')}: ₹0`);
+    } else if (/\bstudent\b/i.test(lower)) {
+      clarify('annualIncome', 'student-income-unknown');
     } else {
-      const amt = parseIndianAmount(input);
-      if (amt != null && amt >= 0) {
-        record('annualIncome', String(amt), `${label('income', 'Annual income')}: ${formatInrPlain(amt)}`);
+      const parsed = parseAssessmentAmount(input);
+      if (parsed.amount != null && parsed.amount >= 0) {
+        if (parsed.ambiguous) clarify('annualIncome', 'ambiguous-amount');
+        else record('annualIncome', String(parsed.amount), `${label('income', 'Annual income')}: ${formatInrPlain(parsed.amount)}`);
       }
     }
   }
@@ -212,14 +253,16 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
   const expenseMatch = input.match(new RegExp(`(?:monthly\\s+(?:household\\s+)?expenses?|household\\s+expenses?|expenses?|spend(?:ing)?|kharchu|kharchulu|kharcha|ఖర్చు(?:లు)?|నెలవారీ ఖర్చు(?:లు)?|खर्च|मासिक खर्च|खर्चा|மாதச்? செலவு|செலவு|ಮಾಸಿಕ ಖರ್ಚು|ತಿಂಗಳ ಖರ್ಚು|खर्च|मासिक खर्च|মাসিক খরচ)\\s*(?:are|is|of|around|about|actually|to|hai|है|=|:)?\\s*${AMT_GROUP}(?:\\s*(?:per\\s*month|a\\s*month|monthly|every\\s*month))?`, 'i'))
     || input.match(new RegExp(`${AMT_GROUP}\\s*(?:monthly\\s+expenses?|expenses?\\s+per\\s+month|ఖర్చు|खर्च|செலவு|ಖರ್ಚು|खर्च|খরচ)`, 'i'));
   if (expenseMatch) {
-    const amount = parseIndianAmount(expenseMatch[1]);
-    if (amount != null) {
-      record('monthlyExpenses', String(amount), `${label('expenses', 'Monthly expenses')}: ${formatInrPlain(amount)}`);
+    const parsed = parseAssessmentAmount(expenseMatch[1]);
+    if (parsed.amount != null) {
+      if (parsed.ambiguous) clarify('monthlyExpenses', 'ambiguous-amount');
+      else record('monthlyExpenses', String(parsed.amount), `${label('expenses', 'Monthly expenses')}: ${formatInrPlain(parsed.amount)}`);
     }
-  } else if (pendingSlot === 'monthlyExpenses') {
-    const amt = parseIndianAmount(input);
-    if (amt != null && amt >= 0) {
-      record('monthlyExpenses', String(amt), `${label('expenses', 'Monthly expenses')}: ${formatInrPlain(amt)}`);
+  } else if (pendingSlot === 'monthlyExpenses' && !QUESTION_PATTERN.test(input)) {
+    const parsed = parseAssessmentAmount(input);
+    if (parsed.amount != null && parsed.amount >= 0) {
+      if (parsed.ambiguous) clarify('monthlyExpenses', 'ambiguous-amount');
+      else record('monthlyExpenses', String(parsed.amount), `${label('expenses', 'Monthly expenses')}: ${formatInrPlain(parsed.amount)}`);
     }
   }
 
@@ -251,12 +294,12 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
 
     if (familyCount > 0 && (pendingSlot === 'dependants' || /\bdependant|\bdependent|\bsupport|\brely\b|ఆధార|निर्भर/i.test(lower))) {
       record('dependants', String(familyCount), `${label('dependants', 'Dependants')}: ${familyCount}`);
-    } else if (pendingSlot === 'dependants') {
+    } else if (pendingSlot === 'dependants' && !QUESTION_PATTERN.test(input)) {
       if (/^(?:no|none|zero|nobody|not really|nope|ledu|kaadu|nahi)\b|లేదు|కాదు|नहीं/i.test(lower)) {
         record('dependants', '0', `${label('dependants', 'Dependants')}: 0`);
       } else {
         const directCount = parseSmallCount(lower);
-        if (directCount != null && directCount <= 12) {
+        if (directCount != null && directCount >= 0) {
           record('dependants', String(directCount), `${label('dependants', 'Dependants')}: ${directCount}`);
         } else if (/^(?:yes|yeah|yep|avunu|haan)\b|అవును|हाँ/i.test(lower)) {
           fieldsMentioned.push({ key: 'dependants_yes_needs_count', value: true, label: null });
@@ -273,14 +316,20 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
   } else {
     const existingMatch = input.match(/(?:existing\s+(?:life\s+)?(?:cover|insurance|policy|policies)|already\s+have\s+cover)\s*(?:is|of|worth|about|around|to|=|:)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)/i);
     if (existingMatch) {
-      const amount = parseIndianAmount(existingMatch[1]);
-      if (amount != null)       record('existingCover', String(amount), `Existing cover: ${formatInrPlain(amount)}`);
-    } else if (pendingSlot === 'existingCover' && !hasExplicitFinancialKeyword) {
+      const parsed = parseAssessmentAmount(existingMatch[1]);
+      if (parsed.amount != null) {
+        if (parsed.ambiguous) clarify('existingCover', 'ambiguous-amount');
+        else record('existingCover', String(parsed.amount), `Existing cover: ${formatInrPlain(parsed.amount)}`);
+      }
+    } else if (pendingSlot === 'existingCover' && !hasExplicitFinancialKeyword && !QUESTION_PATTERN.test(input)) {
       if (/^(?:no|none|zero|nil|nothing|nope)\b/i.test(lower)) {
         record('existingCover', '0', 'Existing cover: ₹0');
       } else {
-        const amt = parseIndianAmount(input);
-        if (amt != null) record('existingCover', String(amt), `Existing cover: ${formatInrPlain(amt)}`);
+        const parsed = parseAssessmentAmount(input);
+        if (parsed.amount != null) {
+          if (parsed.ambiguous) clarify('existingCover', 'ambiguous-amount');
+          else record('existingCover', String(parsed.amount), `Existing cover: ${formatInrPlain(parsed.amount)}`);
+        }
       }
     }
   }
@@ -292,14 +341,20 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     const loanMatch = input.match(/(?:outstanding\s+loans?|home\s+loan|car\s+loan|education\s+loan|personal\s+loan|loans?|liabilities|debt)\s*(?:is|are|of|worth|about|around|to|=|:)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)/i)
       || input.match(/((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)\s*(?:home\s+|car\s+|education\s+|personal\s+)?(?:loan|loans|debt)/i);
     if (loanMatch) {
-      const amount = parseIndianAmount(loanMatch[1]);
-      if (amount != null) record('outstandingLoans', String(amount), `Outstanding loans: ${formatInrPlain(amount)}`);
-    } else if (pendingSlot === 'outstandingLoans' && !hasExplicitFinancialKeyword) {
+      const parsed = parseAssessmentAmount(loanMatch[1]);
+      if (parsed.amount != null) {
+        if (parsed.ambiguous) clarify('outstandingLoans', 'ambiguous-amount');
+        else record('outstandingLoans', String(parsed.amount), `Outstanding loans: ${formatInrPlain(parsed.amount)}`);
+      }
+    } else if (pendingSlot === 'outstandingLoans' && !hasExplicitFinancialKeyword && !QUESTION_PATTERN.test(input)) {
       if (/^(?:no|none|zero|nil|nothing|nope)\b/i.test(lower)) {
         record('outstandingLoans', '0', 'Outstanding loans: ₹0');
       } else {
-        const amt = parseIndianAmount(input);
-        if (amt != null) record('outstandingLoans', String(amt), `Outstanding loans: ${formatInrPlain(amt)}`);
+        const parsed = parseAssessmentAmount(input);
+        if (parsed.amount != null) {
+          if (parsed.ambiguous) clarify('outstandingLoans', 'ambiguous-amount');
+          else record('outstandingLoans', String(parsed.amount), `Outstanding loans: ${formatInrPlain(parsed.amount)}`);
+        }
       }
     }
   }
@@ -310,14 +365,20 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
   } else {
     const savingsMatch = input.match(/(?:usable\s+savings|savings(?:\s+and\s+investments)?|investments)\s*(?:are|is|of|worth|about|around|to|=|:)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lac\b|l\b|thousands?|k\b)?)/i);
     if (savingsMatch) {
-      const amount = parseIndianAmount(savingsMatch[1]);
-      if (amount != null) record('usableSavings', String(amount), `Usable savings: ${formatInrPlain(amount)}`);
-    } else if (pendingSlot === 'usableSavings' && !hasExplicitFinancialKeyword) {
+      const parsed = parseAssessmentAmount(savingsMatch[1]);
+      if (parsed.amount != null) {
+        if (parsed.ambiguous) clarify('usableSavings', 'ambiguous-amount');
+        else record('usableSavings', String(parsed.amount), `Usable savings: ${formatInrPlain(parsed.amount)}`);
+      }
+    } else if (pendingSlot === 'usableSavings' && !hasExplicitFinancialKeyword && !QUESTION_PATTERN.test(input)) {
       if (/^(?:no|none|zero|nil|nothing|nope)\b/i.test(lower)) {
         record('usableSavings', '0', 'Usable savings: ₹0');
       } else {
-        const amt = parseIndianAmount(input);
-        if (amt != null) record('usableSavings', String(amt), `Usable savings: ${formatInrPlain(amt)}`);
+        const parsed = parseAssessmentAmount(input);
+        if (parsed.amount != null) {
+          if (parsed.ambiguous) clarify('usableSavings', 'ambiguous-amount');
+          else record('usableSavings', String(parsed.amount), `Usable savings: ${formatInrPlain(parsed.amount)}`);
+        }
       }
     }
   }
@@ -325,11 +386,17 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
   // 11. Affordable monthly premium
   const budgetMatch = input.match(/(?:affordable\s+(?:monthly\s+)?premium|premium\s+budget|monthly\s+budget|can\s+afford|can\s+pay|comfortable\s+(?:monthly\s+)?(?:premium|amount)|budget|மாதாந்திர பட்ஜெட்|ತಿಂಗಳ ಬಜೆಟ್|मासिक बजेट|মাসিক বাজেট)\s*(?:is|of|around|about|to|=|:)?\s*((?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\b|lakhs?|lacs?|lac\b|l\b|thousands?|k\b|லட்ச(?:ம்|ங்கள்)?|கோடி|ஆயிரம்|ಲಕ್ಷ(?:ಗಳು)?|ಕೋಟಿ|ಸಾವಿರ|लाख|करोड़|हज़ार|হাজার|লক্ষ|লাখ|কোটি)?)/i);
   if (budgetMatch) {
-    const amount = parseIndianAmount(budgetMatch[1]);
-    if (amount != null) record('affordableMonthlyPremium', String(amount), `Monthly budget: ${formatInrPlain(amount)}`);
-  } else if (pendingSlot === 'affordableMonthlyPremium') {
-    const amt = parseIndianAmount(input);
-    if (amt != null) record('affordableMonthlyPremium', String(amt), `Monthly budget: ${formatInrPlain(amt)}`);
+    const parsed = parseAssessmentAmount(budgetMatch[1]);
+    if (parsed.amount != null) {
+      if (parsed.ambiguous) clarify('affordableMonthlyPremium', 'ambiguous-amount');
+      else record('affordableMonthlyPremium', String(parsed.amount), `Monthly budget: ${formatInrPlain(parsed.amount)}`);
+    }
+  } else if (pendingSlot === 'affordableMonthlyPremium' && !QUESTION_PATTERN.test(input)) {
+    const parsed = parseAssessmentAmount(input);
+    if (parsed.amount != null) {
+      if (parsed.ambiguous) clarify('affordableMonthlyPremium', 'ambiguous-amount');
+      else record('affordableMonthlyPremium', String(parsed.amount), `Monthly budget: ${formatInrPlain(parsed.amount)}`);
+    }
   }
 
   // 12. Desired tenure
@@ -339,11 +406,15 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     const years = Number(tenureMatch[1]);
     if (years >= 5 && years <= 70) {
       record('desiredTenure', String(years), `Preferred term: ${years} years`);
+    } else {
+      clarify('desiredTenure');
     }
-  } else if (pendingSlot === 'desiredTenure') {
+  } else if (pendingSlot === 'desiredTenure' && !QUESTION_PATTERN.test(input)) {
     const years = parseSmallCount(input);
     if (years != null && years >= 5 && years <= 70) {
       record('desiredTenure', String(years), `Preferred term: ${years} years`);
+    } else if (years != null) {
+      clarify('desiredTenure');
     }
   }
 
@@ -375,6 +446,12 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     }
   }
 
+  if (pendingSlot === 'optional_detail' && !QUESTION_PATTERN.test(input)
+    && Object.keys(updates).length === 0 && goalUpdates.length === 0
+    && parseAssessmentAmount(input).amount != null) {
+    clarify('optional_detail', 'unknown-optional-field');
+  }
+
   // Merge updates onto current form to avoid losing untouched fields
   const merged = { ...currentForm, ...updates };
   if (goalUpdates.length > 0) {
@@ -393,6 +470,7 @@ export function extractAssessmentFieldsFromText(text, currentForm = {}, history 
     goalUpdates,
     mergedForm: merged,
     fieldsMentioned: fieldsMentioned.filter((item) => item.label),
+    clarifications,
     pendingSlot,
     confirmedYes: pendingSlot === 'dependants' && /^(?:yes|yeah|yep)\b/i.test(lower) && !('dependants' in updates),
     confirmedOptional: pendingSlot === 'confirm_calculate' && /^(?:yes|yeah|yep|sure|ok|okay|please|go ahead|haan|avunu)\b|^(?:हाँ|हां|అవును|ஆம்|ಹೌದು|हो|হ্যাঁ)/i.test(lower),
@@ -455,6 +533,95 @@ export function getAssessmentMissingFields(form = {}, language = 'en') {
   return missing;
 }
 
+export function isAssessmentStartMessage(message = '') {
+  return ASSESSMENT_START_PATTERN.test(String(message ?? '').trim());
+}
+
+export function isAssessmentConfirmationMessage(message = '') {
+  return /^(?:yes|yeah|yep|sure|ok|okay|please|go ahead|confirm|confirmed|calculate|run it|हाँ|हां|अवश्य|అవును|సరే|గణించండి|ஆம்|ಹೌದು|হ্যাঁ)[!. ]*$/i.test(String(message ?? '').trim());
+}
+
+export function isAssessmentDeclineMessage(message = '') {
+  return /^(?:no|no thanks|nope|not now|skip|nah|नहीं|नही|వద్దు|కాదు|வேண்டாம்|இல்லை|ಬೇಡ|नको|না|হবে না)[!. ]*$/i.test(String(message ?? '').trim());
+}
+
+export function getAssessmentClarification(extraction, language = 'en') {
+  const clarification = extraction?.clarifications?.[0];
+  if (!clarification) return '';
+  const copy = getLocalizedCopy(language);
+  const labels = copy.fieldLabels ?? {};
+  const labelKey = {
+    annualIncome: 'income',
+    monthlyExpenses: 'expenses',
+    isSmokerConfirmed: 'smoker',
+    desiredTenure: 'tenure',
+    affordableMonthlyPremium: 'premium',
+  }[clarification.field] ?? clarification.field;
+  const fieldLabel = labels[labelKey] ?? clarification.field;
+  if (clarification.reason === 'ambiguous-amount') return copy.clarifyAmount(fieldLabel);
+  if (clarification.reason === 'student-income-unknown') return copy.clarifyStudentIncome;
+  if (clarification.reason === 'unknown-optional-field') return copy.clarifyOptionalField;
+  return copy.clarifyInvalid(fieldLabel);
+}
+
+export function buildAssessmentReviewSummary(form = {}, language = 'en') {
+  const copy = getLocalizedCopy(language);
+  const labels = copy.fieldLabels ?? {};
+  const field = (key, fallback) => labels[key] ?? fallback;
+  const value = (raw) => raw === '' || raw == null ? copy.notProvided : String(raw);
+  const money = (raw) => raw === '' || raw == null ? copy.notProvided : formatInrPlain(raw);
+  const smoker = form.isSmokerConfirmed === true
+    ? (form.isSmoker ? copy.smokerYes : copy.smokerNo)
+    : copy.notProvided;
+  const goals = (Array.isArray(form.goals) ? form.goals : [])
+    .filter((goal) => goal && (goal.name?.trim() || goal.targetYear || goal.estimatedAmount))
+    .map((goal) => `${goal.name || copy.notProvided} — ${money(goal.estimatedAmount)} (${goal.targetYear || copy.notProvided})`);
+  const rows = [
+    [field('age', 'Age'), value(form.age)],
+    [field('dependants', 'Dependants'), value(form.dependants)],
+    [field('income', 'Annual income'), money(form.annualIncome)],
+    [field('expenses', 'Monthly expenses'), money(form.monthlyExpenses)],
+    [field('gender', 'Gender'), value(form.gender)],
+    [field('smoker', 'Tobacco / smoking status'), smoker],
+    [field('existingCover', 'Existing life cover'), money(form.existingCover)],
+    [field('loans', 'Outstanding loans'), money(form.outstandingLoans)],
+    [field('savings', 'Usable savings'), money(form.usableSavings)],
+    [field('tenure', 'Desired policy tenure'), form.desiredTenure ? `${form.desiredTenure} ${copy.years}` : copy.notProvided],
+    [field('premium', 'Affordable monthly premium'), money(form.affordableMonthlyPremium)],
+    [`${field('paymentFrequency', 'Payment frequency')} (${copy.formCurrentValue})`, value(form.paymentFrequency)],
+    [field('goal', 'Future life goals'), goals.length ? goals.join('; ') : copy.notProvided],
+  ];
+  return [
+    copy.assessmentReviewHeading,
+    ...rows.map(([label, answer]) => `• ${label}: ${answer}`),
+    copy.assessmentReviewConfirmation,
+  ].join('\n');
+}
+
+export function getAssessmentResumePrompt(flow = {}, form = {}, language = 'en') {
+  const copy = getLocalizedCopy(language);
+  const labels = copy.fieldLabels ?? {};
+  const labelKey = {
+    annualIncome: 'income',
+    monthlyExpenses: 'expenses',
+    isSmokerConfirmed: 'smoker',
+    desiredTenure: 'tenure',
+    affordableMonthlyPremium: 'premium',
+  }[flow.pendingField] ?? flow.pendingField;
+  const optionalLabel = labels[labelKey] ?? flow.pendingField;
+  if (flow.needsClarification && flow.pendingField) return copy.assessmentResumeField(optionalLabel);
+  if (flow.status === 'confirming') return copy.assessmentResumeConfirmation;
+  if (flow.status === 'optional') {
+    if (flow.pendingField && flow.pendingField !== 'optional_detail') {
+      return copy.assessmentOptionalFieldQuestion(optionalLabel);
+    }
+    return flow.pendingField === 'optional_detail' ? copy.askOptionalDetail : copy.assessmentOptionalOffer;
+  }
+  const missing = getAssessmentMissingFields(form, language);
+  const prompt = missing.find(({ key }) => key === flow.pendingField)?.prompt ?? missing[0]?.prompt;
+  return prompt ? copy.assessmentResume(prompt) : copy.assessmentOptionalOffer;
+}
+
 export function getAssessmentNextPrompt(form = {}, extraction = null, language = 'en') {
   const copy = getLocalizedCopy(language);
   if (extraction?.confirmedOptional || extraction?.needsOptionalClarification) {
@@ -474,9 +641,11 @@ export function isAssessmentUpdateMessage(message, extraction, {
   isOnAssessmentRoute = false,
   isRecommendationAsk = false,
 } = {}) {
+  if (isAssessmentStartMessage(message)) return true;
   const hasMappedValue = Boolean(
     extraction?.fieldsMentioned?.length
     || extraction?.goalUpdates?.length
+    || extraction?.clarifications?.length
     || extraction?.confirmedYes
     || extraction?.confirmedOptional
     || extraction?.declinedOptional
@@ -485,11 +654,11 @@ export function isAssessmentUpdateMessage(message, extraction, {
   );
   if (!hasMappedValue) return false;
   if (isRecommendationAsk && !extraction?.fieldsMentioned?.length) return false;
-  if (extraction?.pendingSlot) return true;
 
   const input = String(message ?? '').toLowerCase();
   const personalCue = /\b(?:i(?:'m| am| have| earn| spend| smoke| don't smoke)|my|we|our|actually|correction)\b|నా|నేను|मेरी|मेरा|मैं|என்|நான்|ನನ್ನ|ನಾನು|माझे|माझा|मी|আমার|আমি/i.test(input);
-  const questionCue = /\b(?:what|how|which|why|when|who|can you|could you|would you|should|explain|tell me|do|does|is it|are)\b/i.test(input);
+  const questionCue = QUESTION_PATTERN.test(input);
+  if (extraction?.pendingSlot && !questionCue) return true;
   if (personalCue) return true;
   if (questionCue) return false;
   if (isOnAssessmentRoute) return true;
@@ -794,11 +963,42 @@ export function resolveConversationContext({
     && /\b(it|its|that|them|those|this plan|that plan|exclusions?|riders?|benefits?|terms?|eligibility|more|simply|why|compare)\b/i.test(trimmed);
 
   let effectiveMessage = trimmed;
+  const isContextualFollowUp = trimmed.split(/\s+/).length <= 14
+    && /(?:\b(?:what(?:'s| is) the use|what is the point|what does (?:that|it) mean|why is (?:that|it) important|how does it help me|can you (?:explain|elaborate) (?:that|it)|what should i do next|how does it help me decide)\b|(?:దీని ఉపయోగం ఏమిటి|ఇది ఎందుకు ముఖ్యం|నా కుటుంబానికి ఇది ఎందుకు ముఖ్యం|ఇది నాకు ఎలా సహాయపడుతుంది|సులభంగా వివరించండి|తర్వాత నేను ఏమి చేయాలి)|(?:इसका क्या उपयोग है|इसका क्या मतलब है|मेरे परिवार के लिए यह क्यों महत्वपूर्ण है|यह मेरी मदद कैसे करता है|इसे सरल भाषा में समझाइए|अब मुझे क्या करना चाहिए))/i.test(trimmed);
+  const recentAssistant = [...safeHistory].reverse().find((turn) => turn?.role === 'assistant');
+  const recentUser = [...safeHistory].reverse().find((turn) => turn?.role === 'user');
+  const previousContext = [recentUser?.text, recentAssistant?.text].filter(Boolean).join('\n');
+  const priorProduct = Array.isArray(knowledgeBase?.products)
+    ? knowledgeBase.products.find((product) => (
+      previousContext.toLowerCase().includes(String(product.product_name ?? '').toLowerCase())
+      || previousContext.includes(String(product.product_id ?? ''))
+    ))
+    : null;
+  const generalTopics = [
+    { pattern: /\b(?:human life value|hlv)\b/i, label: 'Human Life Value (HLV)' },
+    { pattern: /\bneeds approach\b/i, label: 'the Needs Approach' },
+    { pattern: /\bsum assured\b/i, label: 'sum assured' },
+    { pattern: /\bpremiums?\b/i, label: 'insurance premiums' },
+    { pattern: /\bdependants?\b/i, label: 'insurance dependants' },
+    { pattern: /\blife cover\b/i, label: 'life cover' },
+  ];
+  const generalTopic = generalTopics.find(({ pattern }) => pattern.test(previousContext));
+  let followUpTopic = null;
+  if (isContextualFollowUp && priorProduct) {
+    followUpTopic = { label: priorProduct.product_name, kind: 'product' };
+    effectiveMessage = `Follow-up about the verified product ${priorProduct.product_name}: ${trimmed}. Answer using only verified product evidence.`;
+  } else if (isContextualFollowUp && generalTopic) {
+    followUpTopic = { label: generalTopic.label, kind: 'general' };
+    effectiveMessage = `Follow-up about ${generalTopic.label}, discussed in the previous answer: ${trimmed}. Answer the practical question directly and explain how the concept informs life-cover planning without calculating a personal amount.`;
+  } else if (isContextualFollowUp && recentUser) {
+    effectiveMessage = `Follow-up to the previous question "${String(recentUser.text).slice(0, 180)}": ${trimmed}. Use the immediately preceding answer as context.`;
+  }
+
   if (isShortFollowUp && safeHistory.length > 0) {
     const lastUserTurn = [...safeHistory].reverse().find((t) => t.role === 'user');
-    if (lastUserTurn && /\b(explain|simply|simple|more|elaborate|example|why)\b/i.test(trimmed) && !/\bexclusion|rider|benefit|term|eligib\b/i.test(trimmed)) {
+    if (!isContextualFollowUp && lastUserTurn && /\b(explain|simply|simple|more|elaborate|example|why)\b/i.test(trimmed) && !/\bexclusion|rider|benefit|term|eligib\b/i.test(trimmed)) {
       effectiveMessage = `${lastUserTurn.text} (please explain simply with an everyday example)`;
-    } else if (inferredProductId && /\b(its|it|that plan|them|exclusions?|riders?|benefits?|eligibility|minimum|maximum|death|maturity)\b/i.test(trimmed)) {
+    } else if (!isContextualFollowUp && inferredProductId && /\b(its|it|that plan|them|exclusions?|riders?|benefits?|eligibility|minimum|maximum|death|maturity)\b/i.test(trimmed)) {
       const prod = knowledgeBase?.products?.find((p) => p.product_id === inferredProductId);
       if (prod && !trimmed.toLowerCase().includes(prod.product_name.toLowerCase())) {
         effectiveMessage = `${trimmed} for ${prod.product_name}`;
@@ -810,6 +1010,7 @@ export function resolveConversationContext({
     handled: false,
     effectiveMessage,
     inferredProductId,
+    followUpTopic,
     history: safeHistory,
     profileState: state,
   };

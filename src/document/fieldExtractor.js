@@ -1,6 +1,6 @@
 ﻿const LABELS = {
   insuredName: [
-    'insured full name', 'insured name', 'life assured name', 'life assured',
+    'insured name', 'insured full name', 'Name of the Policy Holder', 'life assured name', 'life assured',
     'name of life assured', 'policyholder name', 'name of insured', 'policyholder',
     'name of the policy holder', 'name of policy holder', 'policy holder name',
     'proposer name', 'customer name', 'name of proposer',
@@ -43,7 +43,7 @@
     'total premium', 'premium',
   ],
   paymentFrequency: [
-    'payment frequency', 'premium frequency', 'premium mode', 'payment mode',
+    'Mode of Premium Payment', 'payment frequency', 'premium frequency', 'premium mode', 'payment mode',
     'mode of payment', 'billing frequency',
   ],
   policyStartDate: [
@@ -118,3 +118,4 @@ export function extractPolicyFields(pages) {
   }
   return extracted;
 }
+
