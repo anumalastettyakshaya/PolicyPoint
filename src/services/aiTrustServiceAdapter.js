@@ -1,9 +1,9 @@
 import { answerFromEvidence, isSimpleClosing, isSimpleGreeting } from '../ai/answerEngine.js';
 import { officialKnowledgeBase } from '../ai/knowledgeBase.js';
 import { sanitizeCalculationContext } from '../ai/retriever.js';
-import { normalizeApiBaseUrl } from './apiClient.js';
 
 const MAX_CHAT_MESSAGE_LENGTH = 1000;
+const AI_API_PATH = '/api/ai';
 
 async function askPlanChatbot({
   message,
@@ -45,10 +45,8 @@ async function askPlanChatbot({
     return fallback();
   }
 
-  const baseUrl = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
-
   try {
-    const response = await fetch(`${baseUrl.replace(/\/$/, '')}/ai/chat`, {
+    const response = await fetch(`${AI_API_PATH}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -61,18 +59,43 @@ async function askPlanChatbot({
         ...(assessmentSummary ? { assessmentSummary } : {}),
       }),
     });
-    if (!response.ok) throw new Error(`Assistant API returned HTTP ${response.status}.`);
+    if (!response.ok) {
+      const errorPayload = await response.json().catch(() => ({}));
+      throw new Error(
+        errorPayload.error
+          || errorPayload.message
+          || `The assistant API returned HTTP ${response.status}.`,
+      );
+    }
+    if (!response.headers.get('content-type')?.includes('application/json')) {
+      throw new Error('The assistant API returned a non-JSON response. Check the deployment API routing.');
+    }
     const payload = await response.json();
     if (typeof payload?.answer !== 'string' || !Array.isArray(payload.citations)) {
-      throw new Error('Assistant API returned an invalid response.');
+      throw new Error('The assistant API returned an invalid response.');
     }
     return {
       ...payload,
       mode: payload.mode ?? 'grounded-fallback',
     };
   } catch (requestError) {
-    return fallback('I answered from the sample information saved in this app. Some details may not be available.');
+    return fallback(
+      `${requestError.message} This answer uses only locally available sample information.`,
+    );
   }
+}
+
+async function getPlanChatbotStatus() {
+  const response = await fetch(`${AI_API_PATH}/status`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    throw new Error(`The assistant status API returned HTTP ${response.status}.`);
+  }
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('The assistant status API returned a non-JSON response. Check the deployment API routing.');
+  }
+  return response.json();
 }
 
 function normalizeClaimsTrustInput(input) {
@@ -111,5 +134,6 @@ async function runClaimsTrustCheck(input) {
 
 export const aiTrustAdapter = Object.freeze({
   askPlanChatbot,
+  getPlanChatbotStatus,
   runClaimsTrustCheck,
 });

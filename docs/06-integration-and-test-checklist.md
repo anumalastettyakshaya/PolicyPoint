@@ -8,11 +8,11 @@ Render `PlanAwareAssistant` where `PlanChatbotDrawer` is currently mounted (or k
 
 On `/claims-check`, `ClaimsTrustChecker` (or Member B's `ClaimsTrustTestPage` calling `aiTrustAdapter.runClaimsTrustCheck(formData)`) runs PDF/image OCR locally in the browser and renders `MATCH`, `MISMATCH`, `NOT FOUND`, and `NEEDS MANUAL REVIEW` rows. If the user opts to save the checked policy record, integrate Member A's `storageService.uploadPrivatePolicyDocument` / `saveDocumentRecordConsent` (`policy-documents-private`, 5 MB limit) behind explicit consent.
 
-Mount the Express route from `src/server/aiChatRoute.js` at `POST /api/ai/chat` (and `GET /api/ai/status`) inside Member A's `server/index.js`. Keep `GEMINI_API_KEY` on the server. The route returns the current frontend contract and falls back without Gemini.
+The local Express route in `server/index.js` serves `POST /api/ai/chat` and `GET /api/ai/status`. Production Vercel deployments use `api/ai/chat.js` and `api/ai/status.js`, backed by the shared `server/aiChatService.js`. The frontend calls these same-origin paths, and `vercel.json` must keep `/api/*` out of the SPA rewrite. Keep `GEMINI_API_KEY` server-side; both API deployments return grounded local answers when it is absent.
 
 The standalone Vite entry in this repository is a small integration preview, not a replacement for the main PolicyPoint app. Copy only the Member D modules and update project imports when merging.
 
-For the standalone preview, `npm run dev` launches the local Express API and Vite together. Configure `GEMINI_API_KEY` in a local `.env` or deployment server secret; never use a `VITE_*` key. The UI shows whether Gemini is available or the local source-grounded path is active.
+For local development, `npm run dev:all` launches Express and Vite; the Vite `/api` proxy can target the API set by `VITE_API_BASE_URL`. In Vercel, configure `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`) in Project Settings → Environment Variables, then redeploy. Never use a `VITE_*` key for Gemini. Without a Gemini key, the assistant still returns its grounded local answers and source citations.
 
 ## Automated tests
 

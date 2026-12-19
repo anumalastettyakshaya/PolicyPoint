@@ -255,7 +255,9 @@ test('uses the selected page language unless the user explicitly requests a lang
   });
 
   assert.equal(englishPage.language, 'en');
+  assert.doesNotMatch(englishPage.answer, /[\u0C00-\u0C7F]/);
   assert.equal(teluguPage.language, 'te');
+  assert.match(teluguPage.answer, /[\u0C00-\u0C7F]/);
   assert.equal(explicitSwitch.language, 'te');
 });
 
