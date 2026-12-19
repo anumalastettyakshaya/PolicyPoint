@@ -1,3 +1,4 @@
+import { ShieldCheck } from 'lucide-react';
 import React from 'react';
 import ClaimsTrustChecker from '../components/ClaimsTrustChecker.jsx';
 
