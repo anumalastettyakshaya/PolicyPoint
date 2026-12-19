@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, X, UserCircle, LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,12 @@ const NAV_LINKS = [
   { to: "/assess", labelKey: "nav.getPlan" },
   { to: "/advisors", labelKey: "nav.advisorBooking" },
   { to: "/claims-check", labelKey: "nav.claimStressTest" },
+];
+
+const PUBLIC_LINKS = [
+  { id: "how-it-works", label: "How It Works" },
+  { id: "features", label: "Features" },
+  { id: "why-us", label: "Why AbhayaBima" },
 ];
 
 export default function Navbar({ language, onLanguageChange }) {
@@ -34,6 +40,20 @@ export default function Navbar({ language, onLanguageChange }) {
     sessionStorage.removeItem("abhaya_user");
     setMenuOpen(false);
     navigate("/auth?mode=login");
+  };
+
+  const handleSectionClick = (sectionId) => {
+    setMenuOpen(false);
+    const scrollToEl = () => {
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: "smooth" });
+    };
+    if (location.pathname !== "/") {
+      navigate("/");
+      setTimeout(scrollToEl, 150);
+    } else {
+      scrollToEl();
+    }
   };
 
   return (
@@ -62,22 +82,33 @@ export default function Navbar({ language, onLanguageChange }) {
 
         {/* Desktop Nav Links (all visible, no clipping) */}
         <nav className="hidden items-center gap-5 lg:flex">
-          {NAV_LINKS.map((link) => {
-            const active = location.pathname === link.to;
-            return (
-              <Link
-                key={link.to}
-                to={link.to}
-                className={`whitespace-nowrap text-sm font-bold transition ${
-                  active
-                    ? "text-abhaya-orange underline decoration-2 underline-offset-8"
-                    : "text-abhaya-maroon hover:text-abhaya-orange"
-                }`}
-              >
-                {t(link.labelKey)}
-              </Link>
-            );
-          })}
+          {storedUser
+            ? NAV_LINKS.map((link) => {
+                const active = location.pathname === link.to;
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className={`whitespace-nowrap text-sm font-bold transition ${
+                      active
+                        ? "text-abhaya-orange underline decoration-2 underline-offset-8"
+                        : "text-abhaya-maroon hover:text-abhaya-orange"
+                    }`}
+                  >
+                    {t(link.labelKey)}
+                  </Link>
+                );
+              })
+            : PUBLIC_LINKS.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => handleSectionClick(link.id)}
+                  className="whitespace-nowrap text-sm font-bold text-abhaya-maroon transition hover:text-abhaya-orange"
+                >
+                  {link.label}
+                </button>
+              ))}
         </nav>
 
         {/* Desktop Right Actions */}
@@ -126,23 +157,33 @@ export default function Navbar({ language, onLanguageChange }) {
       {menuOpen && (
         <div className="border-t border-abhaya-peach/60 bg-white px-4 py-4 shadow-lg lg:hidden">
           <nav className="flex flex-col space-y-2">
-            {NAV_LINKS.map((link) => {
-              const active = location.pathname === link.to;
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  onClick={() => setMenuOpen(false)}
-                  className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-                    active
-                      ? "bg-abhaya-cream text-abhaya-orange"
-                      : "text-abhaya-maroon hover:bg-[#FFF8F0]"
-                  }`}
+            {storedUser
+            ? NAV_LINKS.map((link) => {
+                const active = location.pathname === link.to;
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className={`whitespace-nowrap text-sm font-bold transition ${
+                      active
+                        ? "text-abhaya-orange underline decoration-2 underline-offset-8"
+                        : "text-abhaya-maroon hover:text-abhaya-orange"
+                    }`}
+                  >
+                    {t(link.labelKey)}
+                  </Link>
+                );
+              })
+            : PUBLIC_LINKS.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => handleSectionClick(link.id)}
+                  className="whitespace-nowrap text-sm font-bold text-abhaya-maroon transition hover:text-abhaya-orange"
                 >
-                  {t(link.labelKey)}
-                </Link>
-              );
-            })}
+                  {link.label}
+                </button>
+              ))}
           </nav>
 
           <div className="mt-4 flex flex-col gap-2 border-t border-abhaya-peach/50 pt-4">
