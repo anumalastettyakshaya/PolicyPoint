@@ -393,6 +393,7 @@ export default function AdvisorsBookingPage() {
     setBookedAdvisorSlots((prev) =>
       prev.filter((slotId) => slotId !== activeAdvisorBooking.slotId),
     );
+    setBookedAdvisorSlots((prev) => prev.filter((id) => id !== activeAdvisorBooking.slotId));
     setActiveAdvisorBooking(null);
     setSelectedSlot({});
     setRescheduling(startRescheduling);
