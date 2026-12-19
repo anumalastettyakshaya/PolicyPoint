@@ -541,8 +541,9 @@ export function createPlanChatService({
       const explanationMode = ['beginner', 'experienced'].includes(input?.explanationMode)
         ? input.explanationMode
         : undefined;
-      const detectedLang = detectLanguageFromText(message, input?.language ?? 'en');
-      const activeLang = detectedLang.code;
+      const activeLang = isPureLanguageSwitchRequest(message)
+        ? detectLanguageFromText(message, input?.language ?? 'en').code
+        : getLanguageMeta(input?.language ?? 'en').code;
       const langMeta = getLanguageMeta(activeLang);
       const copy = getLocalizedCopy(activeLang);
       const history = Array.isArray(input?.history) ? input.history.slice(-12) : [];

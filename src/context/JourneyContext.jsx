@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { engineAdapter } from '../services/engineServiceAdapter';
-import { detectSystemDefaultLanguage, getLocalizedCopy } from '../ai/languages';
+import { getLocalizedCopy } from '../ai/languages';
+import { getAppLanguage, setAppLanguage } from '../i18n/i18n';
 
 const JourneyContext = createContext(null);
 
@@ -65,15 +67,6 @@ function readLocalStorageJson(key, fallback) {
   }
 }
 
-function getInitialChatLanguage() {
-  try {
-    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('abhaya_chat_language') : null;
-    return saved || detectSystemDefaultLanguage();
-  } catch {
-    return 'en';
-  }
-}
-
 export function toEngineFormPayload(form = {}) {
   const currentYear = new Date().getFullYear();
   const numOrZero = (value) => (value === '' || value == null ? 0 : Number(value));
@@ -104,6 +97,8 @@ export function toEngineFormPayload(form = {}) {
 }
 
 export function JourneyProvider({ children }) {
+  const { i18n } = useTranslation();
+  const chatLanguage = getAppLanguage(i18n.language);
   const [user, setUser] = useState(null);
   const [explanationMode, setExplanationMode] = useState('beginner'); // 'beginner' | 'experienced'
   const [assessmentForm, setAssessmentForm] = useState(() => ({
@@ -122,10 +117,9 @@ export function JourneyProvider({ children }) {
   const [evaluationMeta, setEvaluationMeta] = useState(storedEval?.meta ?? null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [chatbotOpen, setChatbotOpen] = useState(false);
-  const [chatLanguage, setChatLanguage] = useState(getInitialChatLanguage);
   const [chatMessages, setChatMessages] = useState(() => [{
     role: 'assistant',
-    text: getLocalizedCopy(getInitialChatLanguage()).greeting,
+    text: getLocalizedCopy(chatLanguage).greeting,
     citations: [],
     mode: null,
   }]);
@@ -160,13 +154,11 @@ export function JourneyProvider({ children }) {
   }, [activeAdvisorBooking, bookedAdvisorSlots]);
 
   useEffect(() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('abhaya_chat_language', chatLanguage);
-      }
-    } catch {
-      // Ignore storage errors cleanly
-    }
+    setChatMessages((current) => {
+      if (current.length !== 1 || current[0]?.role !== 'assistant') return current;
+      const greeting = getLocalizedCopy(chatLanguage).greeting;
+      return current[0].text === greeting ? current : [{ ...current[0], text: greeting }];
+    });
   }, [chatLanguage]);
 
   // Output strictly populated from Member A's booking API
@@ -315,7 +307,7 @@ export function JourneyProvider({ children }) {
         chatbotOpen,
         setChatbotOpen,
         chatLanguage,
-        setChatLanguage,
+        setChatLanguage: setAppLanguage,
         chatMessages,
         setChatMessages,
         autoScrollNonce,
