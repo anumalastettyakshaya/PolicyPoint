@@ -364,7 +364,7 @@ export default function AdvisorsBookingPage() {
       .from("advisor_slots")
       .update({
         status: "available",
-        is_booked: false,
+        is_booked: true,
         booking_ref: null,
         locked_at: null,
       })
@@ -383,7 +383,7 @@ export default function AdvisorsBookingPage() {
           ? {
               ...slot,
               status: "available",
-              is_booked: false,
+              is_booked: true,
               booking_ref: null,
               locked_at: null,
             }
