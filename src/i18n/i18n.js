@@ -1,4 +1,4 @@
-﻿import i18n from 'i18next';
+import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import en from './locales/en.json';
@@ -17,5 +17,15 @@ i18n
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   });
+
+export function getAppLanguage() {
+  return (i18n.resolvedLanguage || i18n.language || localStorage.getItem('i18nextLng') || 'en').split('-')[0];
+}
+
+export function setAppLanguage(lang) {
+  if (!lang) return;
+  localStorage.setItem('i18nextLng', lang);
+  i18n.changeLanguage(lang);
+}
 
 export default i18n;
