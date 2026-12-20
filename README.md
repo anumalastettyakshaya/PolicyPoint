@@ -1,6 +1,6 @@
 # AbhayaBima - Intelligent Life Insurance Needs Finder & Digital Advisory Platform
 
-> **Live demo:** [policypoint-omega.vercel.app](https://policypoint-omega.vercel.app/) · **Video demo:** [Watch here](https://drive.google.com/drive/folders/1bzyovESxGLxLnGNnlk4UGndUxNxtIbDs?usp=drive_link) · **Claims Trust sample documents:** [Download](https://drive.google.com/drive/folders/1Wp-jUSmEsr0x3BdhkA_8z4Foe3ranMsF?usp=drive_link)
+> **Live demo:** [policypoint-omega.vercel.app](https://policypoint-omega.vercel.app/) · **Video demo:** [Watch here](https://drive.google.com/file/d/1E2eTQnXxAz3r-pwx0qNojK32O8dJB6aT/view?usp=sharing) · **Claims Trust sample documents:** [Download](https://drive.google.com/drive/folders/1Wp-jUSmEsr0x3BdhkA_8z4Foe3ranMsF?usp=drive_link)
 
 **An intelligent life-insurance needs finder and digital advisory platform.**
 It helps everyday customers work out how much life cover they actually need, see which type of policy fits, explore premium and tenure trade-offs in real time, and book a consultation with a human advisor.
